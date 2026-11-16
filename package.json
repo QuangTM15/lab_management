@@ -1,0 +1,31 @@
+{
+  "name": "lab_management",
+  "version": "0.1.0",
+  "private": true,
+  "description": "AI Robotics Lab Management System",
+  "engines": {
+    "node": ">=22.20.0 <23",
+    "npm": ">=10 <11"
+  },
+  "packageManager": "npm@10.9.3",
+  "workspaces": ["apps/*", "packages/*"],
+  "scripts": {
+    "dev:web": "npm run dev --workspace=@lab-management/web",
+    "dev:api": "npm run dev --workspace=@lab-management/api",
+    "dev": "concurrently --kill-others --names web,api \"npm run dev:web\" \"npm run dev:api\"",
+    "start:web": "npm run start --workspace=@lab-management/web",
+    "start:api": "npm run start --workspace=@lab-management/api",
+    "build": "npm run build --workspaces --if-present",
+    "lint": "eslint tests eslint.config.mjs --max-warnings=0 && npm run lint --workspaces --if-present",
+    "typecheck": "npm run typecheck --workspaces --if-present",
+    "test:smoke": "node --test tests/smoke.test.mjs"
+  },
+  "devDependencies": {
+    "@eslint/js": "9.39.1",
+    "@types/node": "^22.19.0",
+    "concurrently": "9.2.1",
+    "eslint": "9.39.1",
+    "typescript": "5.9.3",
+    "typescript-eslint": "8.72.2"
+  }
+}

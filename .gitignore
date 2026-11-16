@@ -1,0 +1,56 @@
+# ==========================================
+# Dependencies
+# ==========================================
+node_modules/
+.npm-cache/
+
+# ==========================================
+# Build outputs
+# ==========================================
+.next/
+dist/
+out/
+build/
+coverage/
+*.tsbuildinfo
+*.log
+
+# ==========================================
+# Environment variables & secrets
+# ==========================================
+.env
+.env.*
+**/.env
+**/.env.*
+
+# Allow environment templates
+!.env.example
+!**/.env.example
+
+# Certificates & private keys
+*.pem
+*.key
+*.p12
+*.pfx
+
+# Local credentials
+credentials.json
+service-account*.json
+**/secrets/
+**/.secrets/
+
+# ==========================================
+# Local tools
+# ==========================================
+.DS_Store
+Thumbs.db
+.idea/
+.vscode/
+.tmp/
+
+# ==========================================
+# Temporary files
+# ==========================================
+*.tmp
+*.bak
+*.swp
