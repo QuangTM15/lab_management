@@ -7,7 +7,8 @@ export function useRequest<T>(url: string, retry: number, delay: number) {
     const timer = setTimeout(async () => {
       try {
         const signal = AbortSignal.any([controller.signal, AbortSignal.timeout(9000)]);
-        const response = await fetch(url, { signal, cache: "no-store" });
+        const response = await fetch(url, { signal, credentials:"include", cache: "no-store" });
+        if(response.status===401)window.location.replace("/login");
         if (!response.ok) throw new Error();
         const data = (await response.json()) as T;
         if (!controller.signal.aborted) set({ url, retry, data });

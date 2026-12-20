@@ -12,16 +12,25 @@
     "db:init": "node scripts/prepare-local.mjs && prisma generate && prisma migrate deploy && prisma db execute --file prisma/seed.sql",
     "prebuild": "prisma generate",
     "pretypecheck": "prisma generate",
-    "predev": "prisma generate"
+    "predev": "prisma generate",
+    "db:migrate": "prisma generate && prisma migrate deploy"
   },
   "dependencies": {
+    "@inquirer/prompts": "7.10.1",
     "@nestjs/common": "11.2.10",
     "@nestjs/core": "11.2.10",
     "@nestjs/platform-express": "11.2.10",
     "@prisma/adapter-pg": "7.10.1",
     "@prisma/client": "7.10.1",
+    "@types/express": "5.0.6",
+    "@types/nodemailer": "8.0.2",
+    "argon2": "0.45.3",
+    "cookie": "1.0.2",
+    "helmet": "9.0.0",
+    "nodemailer": "10.6.8",
     "reflect-metadata": "0.2.2",
-    "rxjs": "7.8.2"
+    "rxjs": "7.8.2",
+    "zod": "4.6.7"
   },
   "devDependencies": {
     "@nestjs/cli": "11.0.14",

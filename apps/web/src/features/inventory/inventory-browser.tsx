@@ -1,4 +1,5 @@
 "use client";
+import {useIdentity} from "@/features/account/session";
 
 import Pagination from "@/components/ui/pagination";
 import { useRequest } from "@/hooks/use-request";
@@ -35,7 +36,6 @@ import {
 import { Detail, Dialog, FilterForm } from "./inventory-dialogs";
 import PartArt from "./part-art";
 
-const key = "airl.catalog.bookmarks.1";
 const empty: Listing = { items: [], total: 0, limit: 20, page: 1 };
 const noOptions: Options = { categories: [], conditions: [], zones: [] };
 const uuid = /^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i;
@@ -47,6 +47,7 @@ export default function InventoryBrowser({
   initialZone: string;
   favorites: boolean;
 }) {
+  const key="airl.catalog.bookmarks.2."+useIdentity()?.id;
   const [query, setQuery] = useState("");
   const [zone, setZone] = useState(initialZone);
   const [filters, setFilters] = useState<Filters>(initial);
@@ -92,7 +93,7 @@ export default function InventoryBrowser({
       window.removeEventListener("keydown", shortcuts);
       window.removeEventListener("storage", read);
     };
-  }, []);
+  }, [key]);
 
   useEffect(() => {
     if (!message) return;

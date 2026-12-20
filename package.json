@@ -22,7 +22,11 @@
     "lint": "eslint eslint.config.mjs --max-warnings=0 && npm run lint --workspaces --if-present",
     "typecheck": "npm run typecheck --workspaces --if-present",
     "db:setup": "node apps/api/scripts/prepare-local.mjs && docker compose up -d --wait db && npm run db:init --workspace=@lab-management/api",
-    "db:generate": "npm run db:generate --workspace=@lab-management/api"
+    "db:generate": "npm run db:generate --workspace=@lab-management/api",
+    "accounts:setup": "node apps/api/scripts/prepare-local.mjs && docker compose up -d --wait db && npm run db:migrate --workspace=@lab-management/api",
+    "admin:create": "npm run build --workspace=@lab-management/api && node apps/api/dist/admin.js",
+    "mail:check": "npm run build --workspace=@lab-management/api && node apps/api/dist/mail-check.js",
+    "test:accounts": "npm run build --workspace=@lab-management/api && node --test tests/accounts.test.mjs"
   },
   "overrides": {
     "picomatch@4.0.2": "4.0.4",

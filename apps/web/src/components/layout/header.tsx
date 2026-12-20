@@ -1,4 +1,6 @@
 "use client";
+import { UserLink } from "@/features/account/session";
+import { HeaderLinks } from "@/components/layout/header-links";
 import { useState } from "react";
 import { usePathname, useSearchParams } from "next/navigation";
 import Link from "next/link";
@@ -35,14 +37,10 @@ export default function Header({ initialDark }: { initialDark: boolean }) {
             AI Robotics Lab
           </Link>
           <nav aria-label="Điều hướng">
-            {(path === "/" ? homeLinks : links).map(([href, label, Icon]) => (
-              <Link key={href} href={href} aria-current={active === href ? "page" : undefined}>
-                <Icon />
-                {label}
-              </Link>
-            ))}
+            <HeaderLinks homeLinks={homeLinks} links={links} active={active} />
           </nav>
           <div className="utility">
+            <UserLink />
             {path === "/inventory" && (
               <button className="help" aria-label="Hướng dẫn tra cứu" onClick={() => setHelp(true)}>
                 <CircleHelp />

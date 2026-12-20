@@ -93,3 +93,10 @@
     font-size: 13px;
   }
 }
+
+.home-actions-heading { margin-bottom: 18px; }
+.home-actions-heading h2 { margin-bottom: 5px; overflow-wrap: anywhere; }
+.home-actions-heading p { color: var(--muted); }
+.home-action-grid { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,310px),1fr)); gap:16px; }
+.home-action-grid .resource { min-width:0; }
+.home-action-grid .resource > svg { flex-shrink:0; }

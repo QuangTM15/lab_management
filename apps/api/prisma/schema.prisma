@@ -9,10 +9,11 @@ datasource db {
 }
 
 model Zone {
-  id      String      @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
-  code    String      @unique @db.VarChar(10)
-  name    String      @db.VarChar(100)
-  stock   Inventory[]
+  managers ManagerZone[]
+  id       String        @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  code     String        @unique @db.VarChar(10)
+  name     String        @db.VarChar(100)
+  stock    Inventory[]
 
   @@map("zones")
 }
@@ -65,4 +66,109 @@ model Inventory {
   @@unique([componentId, zoneId])
   @@index([zoneId])
   @@map("inventory")
+}
+
+enum Role {
+  MEMBER
+  MANAGER
+  ADMIN
+}
+
+enum AccountState {
+  UNVERIFIED
+  PENDING
+  ACTIVE
+  REJECTED
+  BLOCKED
+  DELETED
+}
+
+model User {
+  id           String        @id @default(uuid()) @db.Uuid
+  username     String        @unique
+  email        String        @unique
+  passwordHash String
+  name         String
+  studentId    String?
+  phone        String?
+  major        String?
+  cohort       String?
+  bio          String?
+  skills       String?
+  interests    String?
+  website      String?
+  avatar       String?
+  role         Role          @default(MEMBER)
+  state        AccountState  @default(UNVERIFIED)
+  adminConfirmed Boolean @default(false)
+  verifiedAt   DateTime?
+  createdAt    DateTime      @default(now())
+  failures     Int           @default(0)
+  windowStart  DateTime?
+  lockedUntil  DateTime?
+  level        Int           @default(0)
+  sessions     Session[]
+  tokens       AuthToken[]
+  assignments  ManagerZone[]
+
+  @@map("users")
+}
+
+model ManagerZone {
+  userId String @db.Uuid
+  zoneId String @db.Uuid
+  user   User   @relation(fields: [userId], references: [id])
+  zone   Zone   @relation(fields: [zoneId], references: [id])
+
+  @@id([userId, zoneId])
+  @@map("manager_zones")
+}
+
+model Session {
+  id        String   @id @default(uuid()) @db.Uuid
+  hash      String   @unique
+  userId    String   @db.Uuid
+  user      User     @relation(fields: [userId], references: [id])
+  ip        String
+  agent     String
+  createdAt DateTime @default(now())
+  expiresAt DateTime
+
+  @@index([userId])
+  @@map("sessions")
+}
+
+model AuthToken {
+  hash      String   @id
+  userId    String   @db.Uuid
+  user      User     @relation(fields: [userId], references: [id])
+  purpose   String
+  expiresAt DateTime
+
+  @@index([userId, purpose])
+  @@map("auth_tokens")
+}
+
+model SecurityEvent {
+  id     String   @id @default(uuid()) @db.Uuid
+  at     DateTime @default(now())
+  userId String?  @db.Uuid
+  ip     String
+  agent  String
+  kind   String
+
+  @@index([ip, at])
+  @@index([userId, at])
+  @@map("security_events")
+}
+
+model AuditLog {
+  id     String   @id @default(uuid()) @db.Uuid
+  at     DateTime @default(now())
+  actor  String   @db.Uuid
+  target String   @db.Uuid
+  action String
+
+  @@index([at])
+  @@map("audit_logs")
 }

@@ -1,8 +1,10 @@
+import { Provider } from "@/features/account/session";
 import type { Metadata } from "next";
 import { cookies } from "next/headers";
 import "@fontsource-variable/inter";
 import "./globals.css";
 import "./portal.css";
+import "./account.css";
 import Header from "@/components/layout/header";
 export const metadata: Metadata = {
   title: "AI Robotics Lab",
@@ -14,8 +16,12 @@ export default async function RootLayout({ children }: { children: React.ReactNo
   return (
     <html lang="vi" data-theme={dark ? "dark" : "light"}>
       <body>
-        <Header initialDark={dark} />
-        {children}
+        <Provider
+          signed={(await cookies()).has("lab_session") || (await cookies()).has("__Host-lab_session")}
+        >
+          <Header initialDark={dark} />
+          {children}
+        </Provider>
       </body>
     </html>
   );
