@@ -1,0 +1,18 @@
+services:
+  db:
+    image: postgres:17.12-alpine
+    env_file: ./apps/api/.env.catalog.local
+    environment:
+      POSTGRES_USER: lab_dev
+      POSTGRES_DB: lab_catalog_demo
+    ports:
+      - "127.0.0.1:55433:5432"
+    volumes:
+      - lab_catalog_demo:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -h 127.0.0.1 -U lab_dev -d lab_catalog_demo"]
+      interval: 2s
+      timeout: 4s
+      retries: 30
+volumes:
+  lab_catalog_demo:

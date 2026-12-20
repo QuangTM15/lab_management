@@ -14,6 +14,11 @@ export function loadEnvironment(): Environment {
     loadEnvFile(envPath);
   }
 
+  const dbPath = resolve(__dirname, "../../.env.catalog.local");
+  if (existsSync(dbPath)) {
+    loadEnvFile(dbPath);
+  }
+
   const portValue = process.env.API_PORT ?? "3001";
   const port = Number(portValue);
   if (!/^\d+$/.test(portValue) || !Number.isInteger(port) || port < 1 || port > 65535) {

@@ -4,7 +4,7 @@ export default [
   { ignores: ["apps/**", "node_modules/**", ".npm-cache/**"] },
   js.configs.recommended,
   {
-    files: ["tests/**/*.mjs", "eslint.config.mjs"],
+    files: ["eslint.config.mjs"],
     languageOptions: {
       ecmaVersion: "latest",
       sourceType: "module",

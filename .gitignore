@@ -54,3 +54,6 @@ Thumbs.db
 *.tmp
 *.bak
 *.swp
+
+# Generated Prisma Client
+/apps/api/src/generated/prisma/

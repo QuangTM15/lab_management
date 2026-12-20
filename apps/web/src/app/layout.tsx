@@ -1,16 +1,17 @@
 import type { Metadata } from "next";
 import type { ReactNode } from "react";
+import "@fontsource-variable/inter";
 import "./globals.css";
 
 export const metadata: Metadata = {
-  title: "AI Robotics Lab Management System",
-  description: "AI Robotics Lab Management System development environment.",
+  title: "Kho linh kiện · AI Robotics Lab",
+  description: "Tra cứu linh kiện, tình trạng và vị trí lưu trữ tại AI Robotics Lab.",
 };
 
 export default function RootLayout({ children }: { children: ReactNode }) {
   return (
-    <html lang="en">
-      <body className="font-sans antialiased">{children}</body>
+    <html lang="vi">
+      <body>{children}</body>
     </html>
   );
 }

@@ -1,0 +1,68 @@
+generator client {
+  provider     = "prisma-client"
+  output       = "../src/generated/prisma"
+  moduleFormat = "cjs"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+model Zone {
+  id      String      @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  code    String      @unique @db.VarChar(10)
+  name    String      @db.VarChar(100)
+  stock   Inventory[]
+
+  @@map("zones")
+}
+
+model Category {
+  id         String      @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  name       String      @unique @db.VarChar(100)
+  components Component[]
+
+  @@map("categories")
+}
+
+model Component {
+  id          String      @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  categoryId  String      @map("category_id") @db.Uuid
+  category    Category    @relation(fields: [categoryId], references: [id], onDelete: Restrict)
+  name        String      @db.VarChar(180)
+  model       String?     @db.VarChar(100)
+  legacyCode  String?     @map("legacy_code") @db.VarChar(100)
+  unit        String      @db.VarChar(32)
+  description String?
+  specs       String?
+  datasheet   String?
+  imagePath   String?     @map("image_path")
+  active      Boolean     @default(true)
+  createdAt   DateTime    @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt   DateTime    @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(3)
+  stock       Inventory[]
+
+  @@index([categoryId])
+  @@map("components")
+}
+
+model Inventory {
+  id             String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  componentId    String    @map("component_id") @db.Uuid
+  component      Component @relation(fields: [componentId], references: [id], onDelete: Restrict)
+  zoneId         String    @map("zone_id") @db.Uuid
+  zone           Zone      @relation(fields: [zoneId], references: [id], onDelete: Restrict)
+  location       String?
+  condition      String?   @db.VarChar(80)
+  // null means uncounted. Never infer zero from missing data.
+  available      Int?
+  lastCountedAt  DateTime? @map("last_counted_at") @db.Timestamptz(3)
+  referencePrice Decimal?  @map("reference_price") @db.Decimal(14, 2)
+  note           String?
+  createdAt      DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt      DateTime  @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  @@unique([componentId, zoneId])
+  @@index([zoneId])
+  @@map("inventory")
+}

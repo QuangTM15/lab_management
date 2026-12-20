@@ -1,0 +1,75 @@
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="570" height="242" viewBox="0 0 570 242">
+<defs>
+ <linearGradient id="pcb" x2=".9" y2=".6"><stop stop-color="#0c7563"/><stop offset=".48" stop-color="#126051"/><stop offset="1" stop-color="#053d39"/></linearGradient>
+ <linearGradient id="gold" x2=".7" y2=".3"><stop stop-color="#986125"/><stop offset=".3" stop-color="#ffe08e"/><stop offset=".75" stop-color="#ffe3a0"/><stop offset="1" stop-color="#b97724"/></linearGradient>
+ <linearGradient id="steel" x2=".3" y2=".95"><stop stop-color="#8c9fa1"/><stop offset=".21" stop-color="#ffffff"/><stop offset=".57" stop-color="#d7e1e1"/><stop offset="1" stop-color="#92a7ae"/></linearGradient>
+ <linearGradient id="chip" x2=".64" y2="1"><stop stop-color="#39464c"/><stop offset="1" stop-color="#141d20"/></linearGradient>
+ <filter id="shadow" x="-40%" y="-60%" width="180%" height="250%"><feGaussianBlur stdDeviation="9"/></filter>
+ <g id="pin"><rect x="0" y="0" height="15" width="4.5" fill="url(#gold)"/><rect x="0" y="0" height="8" width="6" fill="#17282a"/></g>
+ <g id="row">
+  <use xlink:href="#pin"/><use xlink:href="#pin" x="12" y="-6"/><use xlink:href="#pin" x="24" y="-12"/>
+  <use xlink:href="#pin" x="36" y="-18"/><use xlink:href="#pin" x="48" y="-24"/>
+ </g>
+ <g id="pins"><use xlink:href="#row"/><use xlink:href="#row" x="60" y="-30"/><use xlink:href="#row" x="120" y="-60"/><use xlink:href="#row" x="180" y="-90"/></g>
+ <g id="pad"><circle r="4.15" fill="url(#gold)"/><circle r="2.12" fill="#162d30"/></g>
+ <g id="five"><use xlink:href="#pad"/><use xlink:href="#pad" x="12"/><use xlink:href="#pad" x="24"/><use xlink:href="#pad" x="36"/><use xlink:href="#pad" x="48"/></g>
+ <g id="pads"><use xlink:href="#five"/><use xlink:href="#five" x="60"/><use xlink:href="#five" x="120"/><use xlink:href="#five" x="180"/></g>
+ <g id="cap"><rect width="13" height="5" y="2" fill="#1b312b"/><rect width="13" height="5" fill="url(#steel)"/><rect x="2.5" width="8" height="5" fill="#b69666"/></g>
+ <g id="caps"><use xlink:href="#cap"/><use xlink:href="#cap" y="9"/><use xlink:href="#cap" y="18"/></g>
+ <g id="button"><rect y="5" width="20" height="16" rx="1" fill="#101f22"/><rect width="20" height="16" rx="1" fill="url(#steel)"/><circle cx="10" cy="8" r="6" fill="#132325"/><circle cx="10" cy="6" r="5" fill="#364749"/></g>
+ <pattern id="leg" patternUnits="userSpaceOnUse" width="5" height="6"><rect width="3" height="6" fill="url(#steel)"/></pattern>
+ <g id="ic"><rect width="36" height="39" rx="1" fill="url(#leg)"/><rect x="-2" y="5" width="39" height="29" rx="2" fill="#07191d"/><rect x="-2" y="3" width="39" height="28" rx="2" fill="url(#chip)"/><circle cx="3" cy="8" r="1.6" fill="#a5bcb9"/></g>
+ <g id="cross" stroke="#479d8b" stroke-width="1.3"><path d="M-4 0h8M0 -4v8"/></g>
+</defs>
+<g fill="none" stroke="#63b6a1" stroke-width="1.2" opacity=".65">
+ <path d="M479 156h-42l-42-42h-82M394 198h106l26-26h55M0 106h97l44-44h97M57 195h86l53-53h95M217 252v-30l62-62M509-5v37l-41 41h-78M240 96l-70-70h-39M166 116h-12l-45 45H73"/>
+ <path d="M560 107h-48l-28-28h-65M425 171h53l32 32h44M172 61l-38 38h-26M256 50l32-32V-8"/>
+ <g fill="#e3f7ed" stroke-width="1.5">
+  <circle cx="131" cy="26" r="3.5"/><circle cx="57" cy="195" r="3.5"/><circle cx="73" cy="161" r="3.5"/><circle cx="479" cy="156" r="3.5"/><circle cx="554" cy="203" r="3.5"/><circle cx="108" cy="99" r="3.5"/>
+ </g>
+</g>
+<use xlink:href="#cross" x="58" y="62"/><use xlink:href="#cross" x="155" y="222"/><use xlink:href="#cross" x="529" y="128"/><use xlink:href="#cross" x="379" y="218"/><use xlink:href="#cross" x="351" y="16"/>
+<g transform="translate(296 109) scale(.91)">
+ <path d="M-178 30L60-90 180-28-65 95Z" fill="#065944" opacity=".38" transform="translate(0 24)" filter="url(#shadow)"/>
+ <use xlink:href="#pins" x="-68" y="115"/><use xlink:href="#pins" x="-166" y="62"/>
+ <g transform="matrix(1 -.5 1 .5 -182 66)">
+  <rect width="248" height="116" rx="7" fill="#083d32" transform="translate(-6 6)"/>
+  <rect width="248" height="116" rx="7" fill="url(#pcb)" stroke="#349581" stroke-width="1.6"/>
+  <g fill="none" stroke="#43a591" opacity=".56" stroke-width="1.25">
+   <path d="M21 9v17l26 26h40l25-25h38M61 9v20l10 10h19l17-17h77M10 108v-9l32-32h59l33 33h60M84 106V84l9-9h40M99 11v22l22 22h76M18 77h10l32-32h38M130 9l-8 8v29h15M115 104V88l-10-10H65l-26 26M53 102l16-16h20v16M45 8v14l25 25h33l19-19h28M240 40v39h-24"/>
+  </g>
+  <rect x="4" y="3" width="240" height="13" rx="3" fill="none" stroke="#9fdbca"/>
+  <rect x="4" y="100" width="240" height="13" rx="3" fill="none" stroke="#9fdbca"/>
+  <use xlink:href="#pads" x="10" y="9.5"/><use xlink:href="#pads" x="10" y="106.5"/>
+  <use xlink:href="#button" x="14" y="20"/><use xlink:href="#button" x="14" y="77"/>
+  <use xlink:href="#ic" x="63" y="37"/>
+  <use xlink:href="#caps" x="41" y="23"/><use xlink:href="#caps" x="44" y="68"/><use xlink:href="#caps" x="109" y="45"/>
+  <use xlink:href="#cap" x="62" y="81"/><use xlink:href="#cap" x="87" y="81"/>
+  <rect x="65" y="21" width="23" height="11" fill="url(#chip)"/>
+  <rect x="96" y="21" width="11" height="10" fill="#ecfff2"/><rect x="98" y="23" width="7" height="6" fill="#ffa334"/>
+  <g font-family="monospace" font-size="5.2" fill="#d3f9e4"><text x="14" y="45">EN</text><text x="14" y="75">BOOT</text><text x="58" y="96">AI ROBOTICS LAB</text></g>
+  <g transform="translate(126 21)">
+   <rect y="-2" width="118" height="78" fill="url(#leg)"/>
+   <rect x="-4" y="4" width="122" height="70" rx="2" fill="#142125"/>
+   <rect y="0" width="120" height="71" rx="2" fill="#243339" stroke="#77807c"/>
+   <path d="M86 59h21V11h-5v33h-6v-33h-6v33h-6v-33h-8" fill="none" stroke="url(#gold)" stroke-width="3" transform="translate(6 0)"/>
+   <rect x="-4" y="7" width="89" height="63" rx="4" fill="#6a7876"/>
+   <rect x="1" y="2" width="89" height="63" rx="4" fill="url(#steel)" stroke="#e2ebec" stroke-width="1.5"/>
+   <rect x="4" y="5" width="83" height="57" rx="2" fill="none" stroke="#97a6a5"/>
+   <g font-family="monospace" fill="#445152">
+    <text x="14" y="32" font-size="14" font-weight="bold">ESP32-S3</text>
+    <text x="15" y="43" font-size="7" letter-spacing="1">WROOM-1</text>
+    <path d="M15 51h32M15 54h18" stroke="#5a6c6e" stroke-width="1.4"/>
+    <path d="M62 44h8v8h-8zm10 0h5v5h-5zm-1 8h5v5h-5zm-8 2h5v3h-5zm13-5h3v4h-3z"/>
+   </g>
+  </g>
+  <path d="M-12 48h39v30h-39Z" fill="#4b5f67"/>
+  <path d="M-12 48l12-12h39L27 48Z" fill="#91a1a4"/>
+  <path d="M27 78l12-12V36L27 48Z" fill="#637679"/>
+  <rect x="-1" y="36" width="40" height="30" rx="3" fill="url(#steel)" stroke="#f0f7f6"/>
+  <path d="M-13 48l12-12v30l-12 12Z" fill="#879395" stroke="#cedadb" stroke-width="2"/>
+  <path d="M-10 50l7-7v21l-7 7Z" fill="#273641"/><path d="M-7 51v15" stroke="#8a9aa1" stroke-width="2"/>
+  <path d="M8 41h10v4H8zM8 57h10v4H8z" fill="#425652"/>
+ </g>
+</g>
+</svg>

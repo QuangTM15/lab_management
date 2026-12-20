@@ -12,7 +12,8 @@ async function bootstrap(): Promise<void> {
   app.enableCors({ origin: environment.webOrigin });
   app.enableShutdownHooks();
 
-  await app.listen(environment.port);
+  // Phase 01 exposes demo data locally until authentication is added.
+  await app.listen(environment.port, "127.0.0.1");
   Logger.log(`API listening on port ${environment.port}`, "Bootstrap");
 }
 

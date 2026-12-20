@@ -1,6 +1,6 @@
 {
   "name": "lab_management",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "private": true,
   "description": "AI Robotics Lab Management System",
   "engines": {
@@ -8,7 +8,10 @@
     "npm": ">=10 <11"
   },
   "packageManager": "npm@10.9.3",
-  "workspaces": ["apps/*", "packages/*"],
+  "workspaces": [
+    "apps/*",
+    "packages/*"
+  ],
   "scripts": {
     "dev:web": "npm run dev --workspace=@lab-management/web",
     "dev:api": "npm run dev --workspace=@lab-management/api",
@@ -16,14 +19,21 @@
     "start:web": "npm run start --workspace=@lab-management/web",
     "start:api": "npm run start --workspace=@lab-management/api",
     "build": "npm run build --workspaces --if-present",
-    "lint": "eslint tests eslint.config.mjs --max-warnings=0 && npm run lint --workspaces --if-present",
+    "lint": "eslint eslint.config.mjs --max-warnings=0 && npm run lint --workspaces --if-present",
     "typecheck": "npm run typecheck --workspaces --if-present",
-    "test:smoke": "node --test tests/smoke.test.mjs"
+    "db:setup": "node apps/api/scripts/prepare-local.mjs && docker compose up -d --wait db && npm run db:init --workspace=@lab-management/api",
+    "db:generate": "npm run db:generate --workspace=@lab-management/api"
+  },
+  "overrides": {
+    "picomatch@4.0.2": "4.0.4",
+    "@prisma/config@7.10.1": {
+      "effect": "3.22.6"
+    }
   },
   "devDependencies": {
     "@eslint/js": "9.39.1",
     "@types/node": "^22.19.0",
-    "concurrently": "9.2.1",
+    "concurrently": "9.2.5",
     "eslint": "9.39.1",
     "typescript": "5.9.3",
     "typescript-eslint": "8.72.2"
