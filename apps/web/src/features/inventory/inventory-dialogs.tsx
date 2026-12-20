@@ -197,7 +197,6 @@ export function Help() {
           <b>Lưu để tìm lại</b>Dấu trang ghi nhớ linh kiện tại đúng khu trên trình duyệt này.
         </p>
       </div>
-      <p className="demo-note">Bản demo dùng dữ liệu mẫu. Số lượng và vị trí chỉ để thử nghiệm.</p>
     </div>
   );
 }

@@ -1,0 +1,95 @@
+.home section {
+  scroll-margin-top: 20px;
+}
+.fields {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 20px;
+}
+.fields article,
+.resource {
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: 18px;
+  overflow: hidden;
+}
+.fields article {
+  --tint: var(--blue-soft);
+  color: var(--accent2);
+}
+.fields article:nth-child(2) {
+  --tint: var(--soft);
+  color: var(--green);
+}
+.fields article:nth-child(3) {
+  --tint: var(--purple-soft);
+  color: var(--purple);
+}
+.figure {
+  background-color: var(--tint);
+  background-image: radial-gradient(color-mix(in srgb, currentColor 16%, transparent) 1px, transparent 1px);
+  background-size: 14px 14px;
+}
+.figure svg {
+  display: block;
+  width: 100%;
+  height: 122px;
+}
+.home h3 {
+  color: var(--ink);
+  font-weight: 690;
+  font-size: 18px;
+  letter-spacing: -0.4px;
+}
+.fields h3 {
+  margin: 18px 22px 5px;
+}
+.fields p,
+.resource p {
+  color: var(--muted);
+  line-height: 1.65;
+}
+.fields p {
+  margin: 0 22px 22px;
+}
+.resource {
+  display: flex;
+  align-items: center;
+  gap: 18px;
+  padding: 20px 24px;
+}
+.resource span {
+  padding: 13px;
+  background: var(--soft);
+  color: var(--green);
+  border-radius: 14px;
+}
+.resource > svg {
+  margin-left: auto;
+  color: var(--green);
+}
+.resource:hover {
+  border-color: var(--green);
+}
+@media (max-width: 760px) {
+  .fields {
+    grid-template-columns: 1fr;
+    gap: 16px;
+  }
+  .fields h3 {
+    margin: 14px 17px 4px;
+  }
+  .fields p {
+    margin: 0 17px 17px;
+  }
+  .resource {
+    padding: 16px;
+    gap: 12px;
+  }
+  .resource span {
+    padding: 9px;
+  }
+  .resource p {
+    font-size: 13px;
+  }
+}

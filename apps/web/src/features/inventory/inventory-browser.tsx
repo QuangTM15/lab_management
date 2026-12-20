@@ -1,12 +1,12 @@
 "use client";
 
+import Pagination from "@/components/ui/pagination";
+import { useRequest } from "@/hooks/use-request";
+import Link from "next/link";
 import { useEffect, useRef, useState, type KeyboardEvent } from "react";
 import {
   Bookmark,
-  Boxes,
-  ChevronLeft,
   ChevronRight,
-  CircleHelp,
   LayoutGrid,
   List,
   MapPin,
@@ -32,49 +32,30 @@ import {
   type Options,
   type Part,
 } from "./inventory";
-import { Detail, Dialog, FilterForm, Help } from "./inventory-dialogs";
+import { Detail, Dialog, FilterForm } from "./inventory-dialogs";
 import PartArt from "./part-art";
 
 const key = "airl.catalog.bookmarks.1";
-const empty: Listing = { items: [], total: 0, limit: 10, page: 1 };
+const empty: Listing = { items: [], total: 0, limit: 20, page: 1 };
 const noOptions: Options = { categories: [], conditions: [], zones: [] };
 const uuid = /^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i;
 
-function useRequest<T>(url: string, retry: number, delay: number) {
-  const [state, set] = useState<{ url: string; retry: number; data: T | null }>();
-  useEffect(() => {
-    if (!url) return;
-    const controller = new AbortController();
-    const timer = setTimeout(async () => {
-      try {
-        const signal = AbortSignal.any([controller.signal, AbortSignal.timeout(9000)]);
-        const response = await fetch(url, { signal, cache: "no-store" });
-        if (!response.ok) throw new Error();
-        const data = (await response.json()) as T;
-        if (!controller.signal.aborted) set({ url, retry, data });
-      } catch {
-        if (!controller.signal.aborted) set({ url, retry, data: null });
-      }
-    }, delay);
-    return () => {
-      clearTimeout(timer);
-      controller.abort();
-    };
-  }, [url, retry, delay]);
-  const current = state?.url === url && state.retry === retry;
-  return { data: state?.data, pending: !!url && !current, error: current && state.data === null };
-}
-
-export default function InventoryBrowser() {
+export default function InventoryBrowser({
+  initialZone,
+  favorites,
+}: {
+  initialZone: string;
+  favorites: boolean;
+}) {
   const [query, setQuery] = useState("");
-  const [zone, setZone] = useState("");
+  const [zone, setZone] = useState(initialZone);
   const [filters, setFilters] = useState<Filters>(initial);
   const [page, setPage] = useState(1);
   const [grid, setGrid] = useState(false);
-  const [favorites, setFavorites] = useState(false);
+  const [size, setSize] = useState(20);
   const [saved, setSaved] = useState<string[]>([]);
   const [message, setMessage] = useState("");
-  const [modal, setModal] = useState<"filters" | "help" | Part | null>(null);
+  const [modal, setModal] = useState<"filters" | Part | null>(null);
   const [open, setOpen] = useState(false);
   const [focus, setFocus] = useState(-1);
   const [retry, setRetry] = useState(0);
@@ -121,7 +102,13 @@ export default function InventoryBrowser() {
 
   const q = query.trim();
   const savedEmpty = favorites && !saved.length;
-  const params = new URLSearchParams({ ...filters, zone, q: q.length >= 2 ? q : "", page: String(page) });
+  const params = new URLSearchParams({
+    ...filters,
+    zone,
+    q: q.length >= 2 ? q : "",
+    page: String(page),
+    limit: String(size),
+  });
   if (favorites) params.set("ids", saved.join(","));
   const response = useRequest<Listing>(savedEmpty ? "" : api + "?" + params, retry, q.length >= 2 ? 240 : 0);
   const optionRequest = useRequest<Options>(api + "/filters", retry, 0);
@@ -131,7 +118,7 @@ export default function InventoryBrowser() {
   const error = response.error || optionRequest.error;
   const busy = response.pending || optionRequest.pending;
   const suggestions = open && q.length >= 2 && !error && !busy ? items.slice(0, 5) : [];
-  const pages = Math.ceil(total / limit);
+
   const filterCount = (Object.keys(initial) as (keyof Filters)[]).filter(
     (k) => filters[k] !== initial[k],
   ).length;
@@ -152,13 +139,12 @@ export default function InventoryBrowser() {
       setMessage("Chỉ lưu tạm trong lần mở trang này");
     }
   }
-  function reset(tab = favorites) {
+  function reset() {
     setQuery("");
     setZone("");
     setFilters(initial);
     setPage(1);
     setOpen(false);
-    setFavorites(tab);
   }
   function detail(item: Part) {
     input.current?.blur();
@@ -193,31 +179,6 @@ export default function InventoryBrowser() {
 
   return (
     <>
-      <header className="top">
-        <div className="frame header-inner">
-          <button onClick={() => reset(false)} className="brand">
-            <span className="brand-mark" />
-            AI Robotics Lab
-          </button>
-          <nav aria-label="Điều hướng">
-            <button aria-pressed={!favorites} onClick={() => reset(false)}>
-              <Boxes />
-              Kho linh kiện
-            </button>
-            <button aria-pressed={favorites} onClick={() => reset(true)}>
-              <Bookmark />
-              Đã lưu{saved.length > 0 && <span className="counter">{saved.length}</span>}
-            </button>
-          </nav>
-          <div className="utility">
-            <button className="help" aria-label="Hướng dẫn" onClick={() => setModal("help")}>
-              <CircleHelp />
-              <span>Hướng dẫn</span>
-            </button>
-            <span className="demo">Bản demo</span>
-          </div>
-        </div>
-      </header>
       <main className="frame">
         <section className="hero" aria-label="Tra cứu">
           <div className="blueprint" />
@@ -417,9 +378,15 @@ export default function InventoryBrowser() {
                   ? "Nhấn biểu tượng dấu trang cạnh linh kiện để lưu tại đây."
                   : "Thử tìm với tên ngắn hơn hoặc chọn một khu khác."}
               </p>
-              <button className="btn" onClick={() => reset(savedEmpty ? false : favorites)}>
-                {savedEmpty ? "Khám phá kho" : "Xóa tìm kiếm và bộ lọc"}
-              </button>
+              {savedEmpty ? (
+                <Link className="btn" href="/inventory">
+                  Khám phá kho
+                </Link>
+              ) : (
+                <button className="btn" onClick={reset}>
+                  Xóa tìm kiếm và bộ lọc
+                </button>
+              )}
             </div>
           ) : (
             <>
@@ -483,63 +450,28 @@ export default function InventoryBrowser() {
                   );
                 })}
               </div>
-              <div className="pagebar">
-                <span>
-                  {(listing.page - 1) * limit + 1}–{(listing.page - 1) * limit + items.length} trong {total}{" "}
-                  kết quả
-                </span>
-                {pages > 1 && (
-                  <div className="pager">
-                    <button
-                      className="icon"
-                      aria-label="Trang trước"
-                      disabled={page <= 1 || busy}
-                      onClick={() => changePage(page - 1)}
-                    >
-                      <ChevronLeft />
-                    </button>
-                    {Array.from(
-                      { length: Math.min(pages, 5) },
-                      (_, i) => Math.max(1, Math.min(page - 2, pages - 4)) + i,
-                    ).map((n) => (
-                      <button
-                        key={n}
-                        aria-current={n === page ? "page" : undefined}
-                        disabled={busy}
-                        onClick={() => changePage(n)}
-                      >
-                        {n}
-                      </button>
-                    ))}
-                    <button
-                      className="icon"
-                      aria-label="Trang sau"
-                      disabled={page >= pages || busy}
-                      onClick={() => changePage(page + 1)}
-                    >
-                      <ChevronRight />
-                    </button>
-                  </div>
-                )}
-              </div>
+              <Pagination
+                page={listing.page}
+                limit={limit}
+                total={total}
+                count={items.length}
+                busy={busy}
+                changePage={changePage}
+                onSize={(n) => {
+                  setSize(n);
+                  changePage(1);
+                }}
+              />
             </>
           )}
         </section>
       </main>
       {modal && (
         <Dialog
-          title={
-            modal === "help"
-              ? "Hướng dẫn tra cứu"
-              : modal === "filters"
-                ? "Bộ lọc và sắp xếp"
-                : "Chi tiết linh kiện"
-          }
+          title={modal === "filters" ? "Bộ lọc và sắp xếp" : "Chi tiết linh kiện"}
           onClose={() => setModal(null)}
         >
-          {modal === "help" ? (
-            <Help />
-          ) : modal === "filters" ? (
+          {modal === "filters" ? (
             <FilterForm
               options={options}
               filters={filters}
