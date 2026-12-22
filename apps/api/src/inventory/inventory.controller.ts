@@ -1,5 +1,6 @@
-import { Controller, Get, Query } from "@nestjs/common";
+import { Controller, Get, Query, Req } from "@nestjs/common";
 import { InventoryService } from "./inventory.service";
+import type { Signed } from "../auth/policy";
 
 @Controller("inventory")
 export class InventoryController {
@@ -13,5 +14,10 @@ export class InventoryController {
   @Get("filters")
   filters() {
     return this.inventory.filters();
+  }
+
+  @Get("permissions")
+  permissions(@Req() request: Signed) {
+    return this.inventory.permissions(request);
   }
 }

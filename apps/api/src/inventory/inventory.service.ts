@@ -1,3 +1,4 @@
+import { recheck, type Signed } from "../auth/policy";
 import { BadRequestException, Injectable } from "@nestjs/common";
 import { PrismaService } from "../database/prisma.service";
 import { Prisma } from "../generated/prisma/client";
@@ -35,7 +36,38 @@ const availability = {
 @Injectable()
 export class InventoryService {
   constructor(private readonly db: PrismaService) {}
+  async permissions(request: Signed) {
+    return this.db.$transaction(async (tx) => {
+      const user = await recheck(tx, request);
 
+      const zones = await tx.zone.findMany({
+        where:
+          user.role === "ADMIN"
+            ? {}
+            : user.role === "MANAGER"
+              ? {
+                  managers: {
+                    some: { userId: user.id },
+                  },
+                }
+              : {
+                  id: { in: [] },
+                },
+        select: {
+          id: true,
+          code: true,
+          name: true,
+        },
+        orderBy: { code: "asc" },
+      });
+
+      return {
+        role: user.role,
+        canManageInventory: zones.length > 0,
+        manageableZones: zones,
+      };
+    });
+  }
   async filters() {
     const [zones, categories, states] = await this.db.read(() =>
       this.db.$transaction([

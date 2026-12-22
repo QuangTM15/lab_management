@@ -1,5 +1,6 @@
 "use client";
 import {useIdentity} from "@/features/account/session";
+import { ModuleNav } from "@/components/layout/module-nav";
 
 import Pagination from "@/components/ui/pagination";
 import { useRequest } from "@/hooks/use-request";
@@ -179,7 +180,14 @@ export default function InventoryBrowser({
   }
 
   return (
-    <>
+  <>
+    <div className="frame module-inventory">
+      <ModuleNav
+        module="inventory"
+        saved={favorites}
+        zone={zone}
+      />
+    </div>
       <main className="frame">
         <section className="hero" aria-label="Tra cứu">
           <div className="blueprint" />
