@@ -26,10 +26,7 @@ type InventoryPermissions = {
 
 const managers: Role[] = ["ADMIN", "MANAGER"];
 
-const modules: Record<
-  "inventory" | "members",
-  Item[]
-> = {
+const modules: Record<"inventory" | "members", Item[]> = {
   inventory: [
     {
       label: "Tra cứu",
@@ -46,6 +43,7 @@ const modules: Record<
     },
     {
       label: "Kiểm kê",
+      href: "/inventory/count",
       roles: managers,
       requiresZoneAccess: true,
     },
@@ -80,14 +78,13 @@ export function ModuleNav({
   const user = useIdentity();
   const path = usePathname();
 
-  const permissions =
-    useRequest<InventoryPermissions>(
-      module === "inventory" && user
-        ? api + "/permissions"
-        : "",
-      0,
-      0,
-    );
+  const permissions = useRequest<InventoryPermissions>(
+    module === "inventory" && user
+      ? api + "/permissions"
+      : "",
+    0,
+    0,
+  );
 
   if (!user) return null;
 
@@ -101,23 +98,15 @@ export function ModuleNav({
     access.manageableZones.length > 0 &&
     (
       !zone ||
-      access.manageableZones.some(
-        (z) => z.code === zone,
-      )
+      access.manageableZones.some((item) => item.code === zone)
     );
 
   const items = modules[module].filter((item) => {
-    if (
-      item.roles &&
-      !item.roles.includes(user.role)
-    ) {
+    if (item.roles && !item.roles.includes(user.role)) {
       return false;
     }
 
-    if (
-      item.requiresZoneAccess &&
-      !canManageZone
-    ) {
+    if (item.requiresZoneAccess && !canManageZone) {
       return false;
     }
 
@@ -136,11 +125,7 @@ export function ModuleNav({
       {items.map((item) => {
         if (!item.href) {
           return (
-            <button
-              key={item.label}
-              type="button"
-              disabled
-            >
+            <button key={item.label} type="button" disabled>
               {item.label}
               <small>Sắp ra mắt</small>
             </button>

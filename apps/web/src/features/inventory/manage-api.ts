@@ -37,6 +37,7 @@ export type Stock = {
   note: string | null;
   available: number | null;
   lastCountedAt: string | null;
+  updatedAt: string;
   component: ComponentData;
   zone: Zone;
 };

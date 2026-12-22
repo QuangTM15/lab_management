@@ -8,9 +8,9 @@ import {
   Query,
   Req,
 } from "@nestjs/common";
-
 import { InventoryService } from "./inventory.service";
 import { InventoryManageService } from "./inventory.manage";
+import { InventoryCountService } from "./inventory.count";
 import type { Signed } from "../auth/policy";
 
 @Controller("inventory")
@@ -18,6 +18,7 @@ export class InventoryController {
   constructor(
     private readonly inventory: InventoryService,
     private readonly manage: InventoryManageService,
+    private readonly stocktaking: InventoryCountService,
   ) {}
 
   @Get()
@@ -109,5 +110,13 @@ export class InventoryController {
       inventoryId,
       body,
     );
+  }
+
+  @Post("manage/count")
+  count(
+    @Req() request: Signed,
+    @Body() body: unknown,
+  ) {
+    return this.stocktaking.count(request, body);
   }
 }
