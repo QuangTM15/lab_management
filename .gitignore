@@ -57,3 +57,5 @@ Thumbs.db
 
 # Generated Prisma Client
 /apps/api/src/generated/prisma/
+# Next.js generated files
+**/next-env.d.ts
