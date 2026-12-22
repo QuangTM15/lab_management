@@ -3,7 +3,14 @@ import {
   ForbiddenException,
   NotFoundException,
 } from "@nestjs/common";
-import { id, recheck, type Signed, type Tx } from "./policy";
+
+import {
+  id,
+  recheck,
+  lock,
+  type Signed,
+  type Tx,
+} from "./policy";
 
 export async function requireZoneAccess(
   tx: Tx,
@@ -66,6 +73,8 @@ export async function requireInventoryAccess(
     );
   }
 
+  await lock(tx);
+
   const inventory = await tx.inventory.findUnique({
     where: { id: inventoryId },
   });
@@ -83,4 +92,65 @@ export async function requireInventoryAccess(
   );
 
   return { ...access, inventory };
+}
+
+export async function requireComponentAccess(
+  tx: Tx,
+  request: Signed,
+  componentId: string,
+) {
+  if (!id.safeParse(componentId).success) {
+    throw new BadRequestException(
+      "Mã linh kiện không hợp lệ.",
+    );
+  }
+
+  const user = await recheck(tx, request);
+
+  if (user.role === "MEMBER") {
+    throw new ForbiddenException(
+      "Bạn không có quyền chỉnh sửa linh kiện.",
+    );
+  }
+
+  const component = await tx.component.findUnique({
+    where: { id: componentId },
+    include: {
+      stock: {
+        select: {
+          zoneId: true,
+        },
+      },
+    },
+  });
+
+  if (!component) {
+    throw new NotFoundException(
+      "Linh kiện không tồn tại.",
+    );
+  }
+
+  if (user.role === "MANAGER") {
+    const assignments = await tx.managerZone.findMany({
+      where: { userId: user.id },
+      select: { zoneId: true },
+    });
+
+    const allowed = new Set(
+      assignments.map((item) => item.zoneId),
+    );
+
+    if (
+      component.stock.length === 0 ||
+      component.stock.some(
+        (item) => !allowed.has(item.zoneId),
+      )
+    ) {
+      throw new ForbiddenException(
+        "Linh kiện được sử dụng tại khu vực ngoài phạm vi quản lý của bạn.",
+      );
+    }
+  }
+
+  return { user, component };
 }

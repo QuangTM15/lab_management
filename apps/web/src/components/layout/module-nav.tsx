@@ -26,7 +26,10 @@ type InventoryPermissions = {
 
 const managers: Role[] = ["ADMIN", "MANAGER"];
 
-const modules: Record<"inventory" | "members", Item[]> = {
+const modules: Record<
+  "inventory" | "members",
+  Item[]
+> = {
   inventory: [
     {
       label: "Tra cứu",
@@ -37,6 +40,7 @@ const modules: Record<"inventory" | "members", Item[]> = {
     },
     {
       label: "Quản lý kho",
+      href: "/inventory/manage",
       roles: managers,
       requiresZoneAccess: true,
     },
@@ -76,13 +80,14 @@ export function ModuleNav({
   const user = useIdentity();
   const path = usePathname();
 
-  const permissions = useRequest<InventoryPermissions>(
-    module === "inventory" && user
-      ? api + "/permissions"
-      : "",
-    0,
-    0,
-  );
+  const permissions =
+    useRequest<InventoryPermissions>(
+      module === "inventory" && user
+        ? api + "/permissions"
+        : "",
+      0,
+      0,
+    );
 
   if (!user) return null;
 
@@ -93,15 +98,26 @@ export function ModuleNav({
     !permissions.error &&
     access?.role === user.role &&
     access.canManageInventory &&
-    (!zone ||
-      access.manageableZones.some((z) => z.code === zone));
+    access.manageableZones.length > 0 &&
+    (
+      !zone ||
+      access.manageableZones.some(
+        (z) => z.code === zone,
+      )
+    );
 
   const items = modules[module].filter((item) => {
-    if (item.roles && !item.roles.includes(user.role)) {
+    if (
+      item.roles &&
+      !item.roles.includes(user.role)
+    ) {
       return false;
     }
 
-    if (item.requiresZoneAccess && !canManageZone) {
+    if (
+      item.requiresZoneAccess &&
+      !canManageZone
+    ) {
       return false;
     }
 
@@ -117,11 +133,29 @@ export function ModuleNav({
           : "Chức năng thành viên"
       }
     >
-      {items.map((item) =>
-        item.href ? (
+      {items.map((item) => {
+        if (!item.href) {
+          return (
+            <button
+              key={item.label}
+              type="button"
+              disabled
+            >
+              {item.label}
+              <small>Sắp ra mắt</small>
+            </button>
+          );
+        }
+
+        const href =
+          module === "inventory" && zone
+            ? `${item.href}?zone=${encodeURIComponent(zone)}`
+            : item.href;
+
+        return (
           <Link
             key={item.label}
-            href={item.href}
+            href={href}
             aria-current={
               path === item.href && !saved
                 ? "page"
@@ -130,17 +164,8 @@ export function ModuleNav({
           >
             {item.label}
           </Link>
-        ) : (
-          <button
-            key={item.label}
-            type="button"
-            disabled
-          >
-            {item.label}
-            <small>Sắp ra mắt</small>
-          </button>
-        ),
-      )}
+        );
+      })}
     </nav>
   );
 }

@@ -5,6 +5,7 @@ import "@fontsource-variable/inter";
 import "./globals.css";
 import "./portal.css";
 import "./account.css";
+import "./inventory-manage.css";
 import Header from "@/components/layout/header";
 export const metadata: Metadata = {
   title: "AI Robotics Lab",
