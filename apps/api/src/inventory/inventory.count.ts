@@ -1,27 +1,25 @@
-import {
-  BadRequestException,
-  ConflictException,
-  Injectable,
-} from "@nestjs/common";
+import { BadRequestException, ConflictException, Injectable } from "@nestjs/common";
 import { randomUUID } from "node:crypto";
 import { z } from "zod";
 import { PrismaService } from "../database/prisma.service";
-import { audit, id, type Signed } from "../auth/policy";
+import { id, type Signed } from "../auth/policy";
 import { requireZoneAccess } from "../auth/zone.policy";
+import { writeInventoryAudit } from "./inventory.audit";
 
 const quantity = z.number().int().min(0).max(2147483647);
+const note = z.string().trim().max(2000).refine((value) => !value.includes("\0")).optional();
 
 const countItemSchema = z.strictObject({
   inventoryId: id,
   expectedAvailable: quantity.nullable(),
   expectedUpdatedAt: z.iso.datetime(),
   actualAvailable: quantity,
-  note: z.string().trim().max(2000).optional(),
+  note,
 });
 
 const countSchema = z.strictObject({
   zoneId: id,
-  note: z.string().trim().max(2000).optional(),
+  note,
   items: z.array(countItemSchema).min(1).max(100),
 });
 
@@ -46,17 +44,11 @@ export class InventoryCountService {
     const ids = data.items.map((item) => item.inventoryId);
 
     if (new Set(ids).size !== ids.length) {
-      throw new BadRequestException(
-        "Danh sách kiểm kê chứa linh kiện bị trùng.",
-      );
+      throw new BadRequestException("Danh sách kiểm kê chứa linh kiện bị trùng.");
     }
 
     return this.db.$transaction(async (tx) => {
-      const { user, zone } = await requireZoneAccess(
-        tx,
-        request,
-        data.zoneId,
-      );
+      const { user, zone } = await requireZoneAccess(tx, request, data.zoneId);
 
       const inventories = await tx.inventory.findMany({
         where: {
@@ -67,11 +59,7 @@ export class InventoryCountService {
         },
         include: {
           component: {
-            select: {
-              id: true,
-              name: true,
-              unit: true,
-            },
+            select: { id: true, name: true, unit: true },
           },
         },
       });
@@ -82,26 +70,19 @@ export class InventoryCountService {
         );
       }
 
-      const records = new Map(
-        inventories.map((item) => [item.id, item]),
-      );
+      const records = new Map(inventories.map((item) => [item.id, item]));
 
       for (const item of data.items) {
         const current = records.get(item.inventoryId)!;
 
-        if (
-          current.available !== item.expectedAvailable ||
-          current.updatedAt.getTime() !==
-            new Date(item.expectedUpdatedAt).getTime()
-        ) {
+        if (current.available !== item.expectedAvailable ||
+          current.updatedAt.getTime() !== new Date(item.expectedUpdatedAt).getTime()) {
           throw new ConflictException(
             `Tồn kho của "${current.component.name}" đã thay đổi. Vui lòng tải lại dữ liệu trước khi kiểm kê.`,
           );
         }
 
-        const changed =
-          current.available !== null &&
-          current.available !== item.actualAvailable;
+        const changed = current.available !== null && current.available !== item.actualAvailable;
 
         if (changed && !item.note && !data.note) {
           throw new BadRequestException(
@@ -112,20 +93,16 @@ export class InventoryCountService {
 
       const batchId = randomUUID();
       const countedAt = new Date();
-
       let matched = 0;
       let adjusted = 0;
       let initialized = 0;
-
       const results = [];
 
       for (const item of data.items) {
         const current = records.get(item.inventoryId)!;
         const before = current.available;
         const after = item.actualAvailable;
-
-        const difference =
-          before === null ? null : after - before;
+        const difference = before === null ? null : after - before;
 
         if (before === null) {
           initialized++;
@@ -143,28 +120,27 @@ export class InventoryCountService {
           },
         });
 
-        await audit(
-          tx,
-          user.id,
-          current.id,
-          JSON.stringify({
-            event: "INVENTORY_COUNT",
-            batchId,
-            zoneId: zone.id,
-            componentId: current.componentId,
-            componentName: current.component.name,
-            before: {
-              available: before,
-              lastCountedAt: current.lastCountedAt,
-            },
-            after: {
-              available: after,
-              lastCountedAt: countedAt,
-            },
-            difference,
-            note: item.note || data.note || null,
-          }),
-        );
+        await writeInventoryAudit(tx, {
+          event: "INVENTORY_COUNT",
+          actor: user,
+          targetId: current.id,
+          inventoryId: current.id,
+          zone,
+          component: current.component,
+          operationId: batchId,
+          batchId,
+          source: "STOCKTAKING",
+          before: {
+            available: before,
+            lastCountedAt: current.lastCountedAt,
+          },
+          after: {
+            available: after,
+            lastCountedAt: countedAt,
+          },
+          difference,
+          note: item.note || data.note || null,
+        });
 
         results.push({
           inventoryId: updated.id,
@@ -189,8 +165,6 @@ export class InventoryCountService {
         initialized,
         items: results,
       };
-    }, {
-      timeout: 30000,
-    });
+    }, { timeout: 30000 });
   }
 }

@@ -1,20 +1,14 @@
-import {
-  BadRequestException,
-  ConflictException,
-  Injectable,
-} from "@nestjs/common";
+import { BadRequestException, ConflictException, Injectable } from "@nestjs/common";
+import { randomUUID } from "node:crypto";
 import { z } from "zod";
 import { PrismaService } from "../database/prisma.service";
-import { audit, type Signed } from "../auth/policy";
+import type { Signed } from "../auth/policy";
 import { requireInventoryAccess } from "../auth/zone.policy";
 import { parseInventory } from "./inventory.validation";
+import { writeInventoryAudit } from "./inventory.audit";
 
 const archiveSchema = z.strictObject({
-  note: z.string()
-    .trim()
-    .min(1)
-    .max(2000)
-    .refine((value) => !value.includes("\0")),
+  note: z.string().trim().min(1).max(2000).refine((value) => !value.includes("\0")),
   expectedUpdatedAt: z.iso.datetime(),
 });
 
@@ -34,23 +28,13 @@ export class InventoryArchiveService {
     return this.changeState(request, inventoryId, body, true);
   }
 
-  restoreAndReceive(
-    request: Signed,
-    inventoryId: string,
-    body: unknown,
-  ) {
+  restoreAndReceive(request: Signed, inventoryId: string, body: unknown) {
     const data = parseInventory(restoreReceiveSchema, body);
 
-    return this.changeState(
-      request,
-      inventoryId,
-      {
-        note: data.note,
-        expectedUpdatedAt: data.expectedUpdatedAt,
-      },
-      true,
-      data.quantity,
-    );
+    return this.changeState(request, inventoryId, {
+      note: data.note,
+      expectedUpdatedAt: data.expectedUpdatedAt,
+    }, true, data.quantity);
   }
 
   private async changeState(
@@ -63,47 +47,31 @@ export class InventoryArchiveService {
     const data = parseInventory(archiveSchema, body);
 
     return this.db.$transaction(async (tx) => {
-      const { user, zone, inventory } =
-        await requireInventoryAccess(tx, request, inventoryId);
+      const { user, zone, inventory } = await requireInventoryAccess(tx, request, inventoryId);
 
-      if (
-        inventory.updatedAt.getTime() !==
-        new Date(data.expectedUpdatedAt).getTime()
-      ) {
-        throw new ConflictException(
-          "Dữ liệu đã thay đổi. Vui lòng tải lại danh sách.",
-        );
+      if (inventory.updatedAt.getTime() !== new Date(data.expectedUpdatedAt).getTime()) {
+        throw new ConflictException("Dữ liệu đã thay đổi. Vui lòng tải lại danh sách.");
       }
 
       if (inventory.active === active) {
-        throw new ConflictException(
-          active
-            ? "Linh kiện đang hoạt động."
-            : "Linh kiện đã được lưu trữ.",
-        );
+        throw new ConflictException(active
+          ? "Linh kiện đang hoạt động."
+          : "Linh kiện đã được lưu trữ.");
       }
 
       const component = await tx.component.findUnique({
         where: { id: inventory.componentId },
-        select: {
-          id: true,
-          name: true,
-          active: true,
-        },
+        select: { id: true, name: true, active: true },
       });
 
       if (!component?.active) {
-        throw new ConflictException(
-          "Linh kiện đã ngừng sử dụng trên hệ thống.",
-        );
+        throw new ConflictException("Linh kiện đã ngừng sử dụng trên hệ thống.");
       }
 
       if (inventory.available !== 0) {
-        throw new BadRequestException(
-          inventory.available === null
-            ? "Cần kiểm kê linh kiện trước khi lưu trữ."
-            : "Tồn kho phải bằng 0 để thực hiện thao tác này.",
-        );
+        throw new BadRequestException(inventory.available === null
+          ? "Cần kiểm kê linh kiện trước khi lưu trữ."
+          : "Tồn kho phải bằng 0 để thực hiện thao tác này.");
       }
 
       const updated = await tx.inventory.update({
@@ -115,65 +83,51 @@ export class InventoryArchiveService {
           available: active ? quantity : 0,
         },
         include: {
-          component: {
-            include: { category: true },
-          },
+          component: { include: { category: true } },
           zone: true,
         },
       });
 
       const context = {
-        actorRole: user.role,
-        zoneId: zone.id,
-        zoneCode: zone.code,
-        componentId: component.id,
-        componentName: component.name,
+        actor: user,
+        targetId: inventory.id,
+        inventoryId: inventory.id,
+        zone,
+        component,
+        operationId: randomUUID(),
+        note: data.note,
+        source: quantity > 0 ? "RESTORE_AND_RECEIVE" : "MANUAL",
       };
 
-      await audit(
-        tx,
-        user.id,
-        inventory.id,
-        JSON.stringify({
-          event: active
-            ? "INVENTORY_RESTORE"
-            : "INVENTORY_ARCHIVE",
-          ...context,
-          before: {
-            active: inventory.active,
-            available: inventory.available,
-            archivedAt: inventory.archivedAt,
-            archivedBy: inventory.archivedBy,
-          },
-          after: {
-            active: updated.active,
-            available: 0,
-            archivedAt: updated.archivedAt,
-            archivedBy: updated.archivedBy,
-          },
-          note: data.note,
-        }),
-      );
+      await writeInventoryAudit(tx, {
+        ...context,
+        event: active ? "INVENTORY_RESTORE" : "INVENTORY_ARCHIVE",
+        before: {
+          active: inventory.active,
+          available: inventory.available,
+          archivedAt: inventory.archivedAt,
+          archivedBy: inventory.archivedBy,
+        },
+        after: {
+          active: updated.active,
+          available: 0,
+          archivedAt: updated.archivedAt,
+          archivedBy: updated.archivedBy,
+        },
+        difference: 0,
+      });
 
       if (active && quantity > 0) {
-        await audit(
-          tx,
-          user.id,
-          inventory.id,
-          JSON.stringify({
-            event: "INVENTORY_RECEIVE",
-            ...context,
-            source: "RESTORE_AND_RECEIVE",
-            before: {
-              available: 0,
-            },
-            after: {
-              available: updated.available,
-              received: quantity,
-            },
-            note: data.note,
-          }),
-        );
+        await writeInventoryAudit(tx, {
+          ...context,
+          event: "INVENTORY_RECEIVE",
+          before: { available: 0 },
+          after: {
+            available: updated.available,
+            received: quantity,
+          },
+          difference: quantity,
+        });
       }
 
       return updated;

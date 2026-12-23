@@ -47,11 +47,6 @@ const modules: Record<"inventory" | "members", Item[]> = {
       roles: managers,
       requiresZoneAccess: true,
     },
-    {
-      label: "Lịch sử",
-      roles: managers,
-      requiresZoneAccess: true,
-    },
   ],
   members: [
     {

@@ -8,6 +8,7 @@ import {
 
 import { PrismaService } from "../database/prisma.service";
 import { Prisma } from "../generated/prisma/client";
+import { writeInventoryAudit } from "./inventory.audit";
 
 import {
   recheck,
@@ -320,14 +321,18 @@ export class InventoryManageService {
         include: inventoryInclude,
       });
 
-      await writeHistory(
-        tx,
-        user.id,
-        inventory.id,
-        "INVENTORY_CREATE",
-        null,
-        inventory,
-      );
+      await writeInventoryAudit(tx, {
+        event: "INVENTORY_CREATE",
+        actor: user,
+        targetId: inventory.id,
+        inventoryId: inventory.id,
+        zone: inventory.zone,
+        component: inventory.component,
+        before: null,
+        after: inventory,
+        note: inventory.note,
+        difference: inventory.available,
+      });
 
       return inventory;
     });
@@ -392,14 +397,18 @@ export class InventoryManageService {
         include: inventoryInclude,
       });
 
-      await writeHistory(
-        tx,
-        user.id,
-        inventory.id,
-        "INVENTORY_ATTACH",
-        null,
-        inventory,
-      );
+  await writeInventoryAudit(tx, {
+    event: "INVENTORY_ATTACH",
+    actor: user,
+    targetId: inventory.id,
+    inventoryId: inventory.id,
+    zone: inventory.zone,
+    component: inventory.component,
+    before: null,
+    after: inventory,
+    note: inventory.note,
+    difference: inventory.available,
+  });
 
       return inventory;
     });
@@ -438,16 +447,24 @@ export class InventoryManageService {
         data,
         include: inventoryInclude,
       });
-
-      await writeHistory(
-        tx,
-        user.id,
-        inventoryId,
-        "INVENTORY_UPDATE",
-        inventory,
-        updated,
-      );
-
+  await writeInventoryAudit(tx, {
+    event: "INVENTORY_UPDATE",
+    actor: user,
+    targetId: inventoryId,
+    inventoryId,
+    zone: updated.zone,
+    component: updated.component,
+    before: {
+      location: inventory.location,
+      condition: inventory.condition,
+      note: inventory.note,
+    },
+    after: {
+      location: updated.location,
+      condition: updated.condition,
+      note: updated.note,
+    },
+  });
       return updated;
     });
   }
@@ -513,16 +530,28 @@ export class InventoryManageService {
         where: { id: componentId },
         data,
       });
-
-      await writeHistory(
-        tx,
-        user.id,
-        componentId,
-        "COMPONENT_UPDATE",
-        component,
-        updated,
-      );
-
+  await writeInventoryAudit(tx, {
+    event: "COMPONENT_UPDATE",
+    actor: user,
+    targetId: componentId,
+    component: updated,
+    before: {
+      name: component.name,
+      model: component.model,
+      categoryId: component.categoryId,
+      unit: component.unit,
+      description: component.description,
+      specs: component.specs,
+    },
+    after: {
+      name: updated.name,
+      model: updated.model,
+      categoryId: updated.categoryId,
+      unit: updated.unit,
+      description: updated.description,
+      specs: updated.specs,
+    },
+  });
       return updated;
     });
   }
@@ -589,20 +618,23 @@ export class InventoryManageService {
         },
         include: inventoryInclude,
       });
-
-      await writeHistory(
-        tx,
-        user.id,
-        inventoryId,
-        "INVENTORY_RECEIVE",
-        { available: inventory.available },
-        {
-          available: updated.available,
-          received: data.quantity,
-        },
-        data.note,
-      );
-
+  await writeInventoryAudit(tx, {
+    event: "INVENTORY_RECEIVE",
+    actor: user,
+    targetId: inventoryId,
+    inventoryId,
+    zone: updated.zone,
+    component: updated.component,
+    before: {
+      available: inventory.available,
+    },
+    after: {
+      available: updated.available,
+      received: data.quantity,
+    },
+    difference: data.quantity,
+    note: data.note,
+  });
       return updated;
     });
   }
