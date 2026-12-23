@@ -154,6 +154,7 @@ export class InventoryManageService {
       }
 
       const where: Prisma.InventoryWhereInput = {
+        active: data.state === "active",
         component: { active: true },
         ...(data.zoneId
           ? { zoneId: data.zoneId }
@@ -371,6 +372,14 @@ export class InventoryManageService {
       });
 
       if (existing) {
+        if (!existing.active) {
+          throw new ConflictException({
+            message:
+              "Linh kiện đã được lưu trữ tại khu vực này. Hãy khôi phục trước khi nhập kho.",
+            inventoryId: existing.id,
+          });
+        }
+
         throw new ConflictException({
           message:
             "Linh kiện đã có trong khu vực này. Hãy nhập thêm số lượng.",
@@ -418,6 +427,12 @@ export class InventoryManageService {
           inventoryId,
         );
 
+      if (!inventory.active) {
+        throw new ConflictException(
+          "Linh kiện đã được lưu trữ. Vui lòng khôi phục trước khi thao tác.",
+        );
+      }
+
       const updated = await tx.inventory.update({
         where: { id: inventoryId },
         data,
@@ -457,6 +472,12 @@ export class InventoryManageService {
           request,
           componentId,
         );
+
+      if (!component.active) {
+        throw new ConflictException(
+          "Linh kiện đã ngừng sử dụng.",
+        );
+      }
 
       if (data.categoryId) {
         await checkCategory(tx, data.categoryId);
@@ -526,6 +547,12 @@ export class InventoryManageService {
           request,
           inventoryId,
         );
+
+      if (!inventory.active) {
+        throw new ConflictException(
+          "Linh kiện đã được lưu trữ. Vui lòng khôi phục trước khi thao tác.",
+        );
+      }
 
       const component = await tx.component.findUnique({
         where: { id: inventory.componentId },

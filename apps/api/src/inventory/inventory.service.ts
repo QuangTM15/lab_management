@@ -76,7 +76,7 @@ export class InventoryService {
         this.db.inventory.findMany({
           distinct: ["condition"],
           select: { condition: true },
-          where: { condition: { not: null }, component: { active: true } },
+          where: {active: true, condition: { not: null }, component: { active: true },},
           orderBy: { condition: "asc" },
         }),
       ]),
@@ -97,7 +97,7 @@ export class InventoryService {
     if (!Object.hasOwn(orders, sort) || (status && !Object.hasOwn(availability, status))) {
       throw new BadRequestException("Bộ lọc hoặc thứ tự không hợp lệ.");
     }
-    const where = [sql`c.active`];
+    const where = [sql`c.active`, sql`i.active`];
     if (zone) where.push(sql`z.code = ${zone}`);
     if (category) where.push(sql`g.name = ${category}`);
     if (condition) where.push(sql`i.condition = ${condition}`);

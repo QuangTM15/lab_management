@@ -27,6 +27,8 @@ export type InventorySuggestion = {
   location: string | null;
   inZone: boolean;
   score: number;
+  archived: boolean;
+  updatedAt: Date | null;
 };
 
 export async function suggestComponents(
@@ -35,7 +37,6 @@ export async function suggestComponents(
   query: string,
 ): Promise<InventorySuggestion[]> {
   const normalized = normalizeName(query);
-
   const terms = normalized
     .split(/\s+/u)
     .filter((term) => /[\p{L}\p{N}]/u.test(term))
@@ -43,22 +44,13 @@ export async function suggestComponents(
 
   if (!terms.length) return [];
 
-  const title = sql`
-    lower(unaccent(concat_ws(' ', c.name, c.model)))
-  `;
-
+  const title = sql`lower(unaccent(concat_ws(' ', c.name, c.model)))`;
   const compact = sql`
-    regexp_replace(
-      replace(${title}, 'ω', 'ohm'),
-      '[^a-z0-9]+',
-      '',
-      'g'
-    )
+    regexp_replace(replace(${title}, 'ω', 'ohm'), '[^a-z0-9]+', '', 'g')
   `;
 
   const tokenMatches = terms.map((term) => {
     const clean = term.replace(/[^a-z0-9]/g, "");
-
     if (!clean) return sql`0`;
 
     const approximate = /^[a-z]{3,}$/u.test(clean)
@@ -67,8 +59,7 @@ export async function suggestComponents(
 
     return sql`
       CASE
-        WHEN strpos(${compact}, ${clean}) > 0
-          ${approximate}
+        WHEN strpos(${compact}, ${clean}) > 0 ${approximate}
         THEN 1
         ELSE 0
       END
@@ -76,10 +67,8 @@ export async function suggestComponents(
   });
 
   const coverage = sql`
-    (${Prisma.join(tokenMatches, " + ")})::float8
-    / ${terms.length}::float8
+    (${Prisma.join(tokenMatches, " + ")})::float8 / ${terms.length}::float8
   `;
-
   const queryCompact = normalized.replace(/[^a-z0-9]/g, "");
 
   return tx.$queryRaw<InventorySuggestion[]>(sql`
@@ -95,6 +84,8 @@ export async function suggestComponents(
         i.available,
         i.location,
         (i.id IS NOT NULL) AS "inZone",
+        COALESCE(NOT i.active, false) AS archived,
+        i.updated_at AS "updatedAt",
         ${coverage} AS "tokenCoverage",
         GREATEST(
           similarity(${title}, ${normalized}),
@@ -103,8 +94,7 @@ export async function suggestComponents(
           ${coverage} * 0.90
         )::float8 AS score
       FROM components c
-      JOIN categories g
-        ON g.id = c.category_id
+      JOIN categories g ON g.id = c.category_id
       LEFT JOIN inventory i
         ON i.component_id = c.id
         AND i.zone_id = ${zoneId}::uuid
@@ -113,10 +103,7 @@ export async function suggestComponents(
     SELECT *
     FROM candidates
     WHERE score >= 0.45
-    AND (
-        "tokenCoverage" >= 0.50
-        OR score >= 0.65
-    )
+      AND ("tokenCoverage" >= 0.50 OR score >= 0.65)
     ORDER BY "inZone" DESC, score DESC, name ASC
     LIMIT 15
   `);

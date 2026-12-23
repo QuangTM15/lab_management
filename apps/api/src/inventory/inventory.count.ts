@@ -62,6 +62,7 @@ export class InventoryCountService {
         where: {
           id: { in: ids },
           zoneId: zone.id,
+          active: true,
           component: { active: true },
         },
         include: {

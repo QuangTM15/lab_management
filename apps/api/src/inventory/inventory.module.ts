@@ -4,6 +4,7 @@ import { InventoryController } from "./inventory.controller";
 import { InventoryService } from "./inventory.service";
 import { InventoryManageService } from "./inventory.manage";
 import { InventoryCountService } from "./inventory.count";
+import { InventoryArchiveService } from "./inventory.archive";
 
 @Module({
   imports: [DatabaseModule],
@@ -12,6 +13,7 @@ import { InventoryCountService } from "./inventory.count";
     InventoryService,
     InventoryManageService,
     InventoryCountService,
+    InventoryArchiveService,
   ],
 })
 export class InventoryModule {}

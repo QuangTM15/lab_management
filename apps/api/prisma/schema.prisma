@@ -60,11 +60,15 @@ model Inventory {
   lastCountedAt  DateTime? @map("last_counted_at") @db.Timestamptz(3)
   referencePrice Decimal?  @map("reference_price") @db.Decimal(14, 2)
   note           String?
+  active     Boolean   @default(true)
+  archivedAt DateTime? @map("archived_at") @db.Timestamptz(3)
+  archivedBy String?   @map("archived_by") @db.Uuid
   createdAt      DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
   updatedAt      DateTime  @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(3)
 
   @@unique([componentId, zoneId])
   @@index([zoneId])
+  @@index([zoneId, active])
   @@map("inventory")
 }
 

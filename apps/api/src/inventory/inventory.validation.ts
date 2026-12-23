@@ -68,6 +68,7 @@ export const manageQuerySchema = z.strictObject({
   q: text(180).optional(),
   page: z.coerce.number().int().min(1).max(100000).default(1),
   limit: z.coerce.number().int().min(1).max(100).default(20),
+  state: z.enum(["active", "archived"]).default("active"),
 });
 
 export function parseInventory<T>(

@@ -40,6 +40,9 @@ export type Stock = {
   updatedAt: string;
   component: ComponentData;
   zone: Zone;
+  active: boolean;
+  archivedAt: string | null;
+  archivedBy: string | null;
 };
 
 export type ManageListing = {
@@ -61,6 +64,8 @@ export type Suggestion = {
   location: string | null;
   inZone: boolean;
   score: number;
+  archived: boolean;
+  updatedAt: string | null;
 };
 
 export type ComponentInput = {
@@ -80,16 +85,10 @@ export type StockInput = {
   available: number | null;
 };
 
-export type StockDetails = Pick<
-  StockInput,
-  "location" | "condition" | "note"
->;
+export type StockDetails = Pick<StockInput, "location" | "condition" | "note">;
 
 export class ManageError extends Error {
-  constructor(
-    public readonly status: number,
-    message: string,
-  ) {
+  constructor(public readonly status: number, message: string) {
     super(message);
     this.name = "ManageError";
   }
@@ -101,41 +100,29 @@ async function request<T>(
   body?: unknown,
   signal?: AbortSignal,
 ): Promise<T> {
-  const response = await fetch(
-    `${root}/inventory/manage${path}`,
-    {
-      method,
-      credentials: "include",
-      cache: "no-store",
-      signal: signal
-        ? AbortSignal.any([
-            signal,
-            AbortSignal.timeout(15000),
-          ])
-        : AbortSignal.timeout(15000),
-      ...(body === undefined
-        ? {}
-        : {
-            headers: {
-              "Content-Type": "application/json",
-              "X-Lab-Request": "1",
-            },
-            body: JSON.stringify(body),
-          }),
-    },
-  );
+  const response = await fetch(`${root}/inventory/manage${path}`, {
+    method,
+    credentials: "include",
+    cache: "no-store",
+    signal: signal
+      ? AbortSignal.any([signal, AbortSignal.timeout(15000)])
+      : AbortSignal.timeout(15000),
+    ...(body === undefined ? {} : {
+      headers: {
+        "Content-Type": "application/json",
+        "X-Lab-Request": "1",
+      },
+      body: JSON.stringify(body),
+    }),
+  });
 
   if (response.status === 401) {
     window.location.replace("/login");
-    throw new ManageError(
-      401,
-      "Phiên đăng nhập đã hết hạn.",
-    );
+    throw new ManageError(401, "Phiên đăng nhập đã hết hạn.");
   }
 
   if (!response.ok) {
     const error = await response.json().catch(() => null);
-
     const detail = Array.isArray(error?.message)
       ? error.message.join(". ")
       : error?.message;
@@ -155,12 +142,7 @@ async function request<T>(
 
 export const manageApi = {
   options(signal?: AbortSignal) {
-    return request<ManageOptions>(
-      "/options",
-      "GET",
-      undefined,
-      signal,
-    );
+    return request<ManageOptions>("/options", "GET", undefined, signal);
   },
 
   list(
@@ -169,96 +151,70 @@ export const manageApi = {
     page: number,
     limit: number,
     signal?: AbortSignal,
+    state: "active" | "archived" = "active",
   ) {
     const params = new URLSearchParams({
       zoneId,
       q,
       page: String(page),
       limit: String(limit),
+      state,
     });
-
-    return request<ManageListing>(
-      `?${params}`,
-      "GET",
-      undefined,
-      signal,
-    );
+    return request<ManageListing>(`?${params}`, "GET", undefined, signal);
   },
 
-  suggest(
-    zoneId: string,
-    q: string,
-    signal?: AbortSignal,
-  ) {
+  suggest(zoneId: string, q: string, signal?: AbortSignal) {
     const params = new URLSearchParams({ zoneId, q });
-
-    return request<Suggestion[]>(
-      `/suggestions?${params}`,
-      "GET",
-      undefined,
-      signal,
-    );
+    return request<Suggestion[]>(`/suggestions?${params}`, "GET", undefined, signal);
   },
 
-  create(data: StockInput & {
-    component: ComponentInput;
-  }) {
-    return request<Stock>(
-      "/components",
-      "POST",
-      data,
-    );
+  create(data: StockInput & { component: ComponentInput }) {
+    return request<Stock>("/components", "POST", data);
   },
 
-  attach(data: StockInput & {
-    componentId: string;
-  }) {
-    return request<Stock>(
-      "/attach",
-      "POST",
-      data,
-    );
+  attach(data: StockInput & { componentId: string }) {
+    return request<Stock>("/attach", "POST", data);
   },
 
-  updateComponent(
-    id: string,
-    data: ComponentInput,
-  ) {
-    return request<ComponentData>(
-      `/components/${encodeURIComponent(id)}`,
-      "PATCH",
-      data,
-    );
+  updateComponent(id: string, data: ComponentInput) {
+    return request<ComponentData>(`/components/${encodeURIComponent(id)}`, "PATCH", data);
   },
 
-  updateStock(
-    id: string,
-    data: StockDetails,
-  ) {
-    return request<Stock>(
-      `/stock/${encodeURIComponent(id)}`,
-      "PATCH",
-      data,
-    );
+  updateStock(id: string, data: StockDetails) {
+    return request<Stock>(`/stock/${encodeURIComponent(id)}`, "PATCH", data);
   },
 
-  receive(
-    id: string,
-    quantity: number,
-    note: string | null,
-  ) {
-    return request<Stock>(
-      `/stock/${encodeURIComponent(id)}/receive`,
-      "POST",
-      { quantity, note },
-    );
+  receive(id: string, quantity: number, note: string | null) {
+    return request<Stock>(`/stock/${encodeURIComponent(id)}/receive`, "POST", {
+      quantity,
+      note,
+    });
+  },
+
+  archive(id: string, note: string, expectedUpdatedAt: string) {
+    return request<Stock>(`/stock/${encodeURIComponent(id)}/archive`, "POST", {
+      note,
+      expectedUpdatedAt,
+    });
+  },
+
+  restore(id: string, note: string, expectedUpdatedAt: string) {
+    return request<Stock>(`/stock/${encodeURIComponent(id)}/restore`, "POST", {
+      note,
+      expectedUpdatedAt,
+    });
+  },
+
+  restoreAndReceive(id: string, quantity: number, note: string, expectedUpdatedAt: string) {
+    return request<Stock>(`/stock/${encodeURIComponent(id)}/restore-and-receive`, "POST", {
+      quantity,
+      note,
+      expectedUpdatedAt,
+    });
   },
 };
 
 export function errorMessage(error: unknown) {
-  if (error instanceof ManageError) {
-    return error.message;
-  }
-
+  if (error instanceof ManageError) return error.message;
   return "Không kết nối được với máy chủ hoặc yêu cầu đã hết thời gian chờ.";
 }

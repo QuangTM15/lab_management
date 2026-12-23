@@ -11,6 +11,7 @@ import {
 import { InventoryService } from "./inventory.service";
 import { InventoryManageService } from "./inventory.manage";
 import { InventoryCountService } from "./inventory.count";
+import { InventoryArchiveService } from "./inventory.archive";
 import type { Signed } from "../auth/policy";
 
 @Controller("inventory")
@@ -19,6 +20,7 @@ export class InventoryController {
     private readonly inventory: InventoryService,
     private readonly manage: InventoryManageService,
     private readonly stocktaking: InventoryCountService,
+    private readonly archiving: InventoryArchiveService,
   ) {}
 
   @Get()
@@ -118,5 +120,36 @@ export class InventoryController {
     @Body() body: unknown,
   ) {
     return this.stocktaking.count(request, body);
+  }
+  @Post("manage/stock/:id/archive")
+  archive(
+    @Req() request: Signed,
+    @Param("id") id: string,
+    @Body() body: unknown,
+  ) {
+    return this.archiving.archive(request, id, body);
+  }
+
+  @Post("manage/stock/:id/restore")
+  restore(
+    @Req() request: Signed,
+    @Param("id") id: string,
+    @Body() body: unknown,
+  ) {
+    return this.archiving.restore(request, id, body);
+  }
+
+
+  @Post("manage/stock/:id/restore-and-receive")
+  restoreAndReceive(
+    @Req() request: Signed,
+    @Param("id") id: string,
+    @Body() body: unknown,
+  ) {
+    return this.archiving.restoreAndReceive(
+      request,
+      id,
+      body,
+    );
   }
 }
