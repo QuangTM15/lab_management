@@ -1,102 +1,126 @@
-.home section {
-  scroll-margin-top: 20px;
+.public-bar {
+  height: 76px;
+  padding-inline: max(5vw, (100% - 1152px)/2);
+  border: 0;
+  background: none;
+}
+.landing {
+  max-width: 1152px;
+  width: 90%;
+  margin: auto;
+  padding: 16px 0 52px;
+}
+.lab-intro {
+  position: relative;
+  overflow: hidden;
+  display: grid;
+  grid-template-columns: 1.1fr 1fr;
+  align-items: center;
+  border-radius: 24px;
+  padding: clamp(30px, 5vw, 76px);
+  color: white;
+  background:
+    radial-gradient(ellipse at 82% 90%, #137a78, transparent 50%),
+    linear-gradient(120deg, #0a1d2b, #0b3c47);
+}
+.lab-intro .kicker {
+  color: #84e8d6;
+  letter-spacing: 2px;
+}
+.lab-intro h1 {
+  font-size: clamp(34px, 5vw, 67px);
+  letter-spacing: -0.055em;
+  margin: 14px 0;
+}
+.lab-intro h1 + p {
+  color: #d0e6eb;
+  font-size: clamp(15px, 1.3vw, 18px);
+  line-height: 1.7;
+  max-width: 485px;
+}
+.lab-intro a {
+  display: inline-flex;
+  align-items: center;
+  gap: 20px;
+  margin-top: 30px;
+  padding: 14px 20px;
+  border-radius: 10px;
+  background: #7ae8d3;
+  color: #073532;
+  font-weight: 650;
+}
+.lab-intro a:hover {
+  background: #b5f7e9;
+}
+.arm {
+  position: absolute;
+  right: 0;
+  width: 49%;
+  height: 100%;
+  background:
+    url("/robot.svg") center/92% auto no-repeat,
+    radial-gradient(#91efdd40 1px, transparent 1.2px) 0 0/17px 17px;
+  mask-image: linear-gradient(90deg, transparent, #000 16%);
+}
+.landing h2 {
+  font-size: 23px;
+  letter-spacing: -0.8px;
+  margin: 38px 0 20px;
 }
 .fields {
   display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
+  grid-template-columns: repeat(3, 1fr);
   gap: 20px;
 }
-.fields article,
-.resource {
-  background: var(--surface);
-  border: 1px solid var(--line);
-  border-radius: 18px;
-  overflow: hidden;
-}
 .fields article {
-  --tint: var(--blue-soft);
+  border: 1px solid var(--line);
+  background: var(--surface);
+  border-radius: 16px;
+  padding: 18px 24px 26px;
+}
+.fields svg {
+  color: var(--green);
+  max-height: 100px;
+  margin: 0 auto 14px;
+}
+.fields article:nth-child(2) svg {
   color: var(--accent2);
 }
-.fields article:nth-child(2) {
-  --tint: var(--soft);
-  color: var(--green);
-}
-.fields article:nth-child(3) {
-  --tint: var(--purple-soft);
-  color: var(--purple);
-}
-.figure {
-  background-color: var(--tint);
-  background-image: radial-gradient(color-mix(in srgb, currentColor 16%, transparent) 1px, transparent 1px);
-  background-size: 14px 14px;
-}
-.figure svg {
-  display: block;
-  width: 100%;
-  height: 122px;
-}
-.home h3 {
-  color: var(--ink);
-  font-weight: 690;
-  font-size: 18px;
-  letter-spacing: -0.4px;
+.fields article:last-child svg {
+  color: #9a7adb;
 }
 .fields h3 {
-  margin: 18px 22px 5px;
+  font-size: 18px;
+  font-weight: 670;
+  margin-bottom: 7px;
 }
-.fields p,
-.resource p {
+.fields p {
   color: var(--muted);
   line-height: 1.65;
 }
-.fields p {
-  margin: 0 22px 22px;
-}
-.resource {
-  display: flex;
-  align-items: center;
-  gap: 18px;
-  padding: 20px 24px;
-}
-.resource span {
-  padding: 13px;
-  background: var(--soft);
-  color: var(--green);
-  border-radius: 14px;
-}
-.resource > svg {
-  margin-left: auto;
-  color: var(--green);
-}
-.resource:hover {
-  border-color: var(--green);
-}
-@media (max-width: 760px) {
+@media (max-width: 740px) {
+  .lab-intro,
   .fields {
     grid-template-columns: 1fr;
-    gap: 16px;
   }
-  .fields h3 {
-    margin: 14px 17px 4px;
+  .lab-intro {
+    padding: 26px 24px 8px;
   }
-  .fields p {
-    margin: 0 17px 17px;
+  .arm {
+    position: relative;
+    width: 100%;
+    height: 195px;
+    background-size:
+      contain,
+      16px 16px;
   }
-  .resource {
-    padding: 16px;
+  .fields {
     gap: 12px;
   }
-  .resource span {
-    padding: 9px;
+  .landing h2 {
+    margin: 26px 0 14px;
   }
-  .resource p {
-    font-size: 13px;
+  .lab-intro a {
+    margin-top: 18px;
   }
 }
-
-.home-actions-heading { margin-bottom: 18px; }
-.home-actions-heading h2 { margin-bottom: 5px; overflow-wrap: anywhere; }
-.home-actions-heading p { color: var(--muted); }
-.home-action-grid { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,310px),1fr)); gap:16px; }
-.home-action-grid .resource { min-width:0; }
-.home-action-grid .resource > svg { flex-shrink:0; }

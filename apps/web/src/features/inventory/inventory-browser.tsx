@@ -1,15 +1,13 @@
 "use client";
-import {useIdentity} from "@/features/account/session";
-import { ModuleNav } from "@/components/layout/module-nav";
+import { useIdentity } from "@/features/account/session";
 
 import Pagination from "@/components/ui/pagination";
 import { useRequest } from "@/hooks/use-request";
-import { useRouter } from "next/navigation";
+import { CartButton, AddPart } from "../borrow/cart";
 import Link from "next/link";
 import { useEffect, useRef, useState, type KeyboardEvent } from "react";
 import {
   Bookmark,
-  ChevronRight,
   LayoutGrid,
   List,
   MapPin,
@@ -49,12 +47,8 @@ export default function InventoryBrowser({
   initialZone: string;
   favorites: boolean;
 }) {
-  const identity=useIdentity();
-  const key="airl.catalog.bookmarks.2."+identity?.id;
-  const router = useRouter();
-  const [borrowCart,setBorrowCart]=useState<{part:Part;quantity:number}[]>([]);
-  function addBorrow(part:Part){setBorrowCart(rows=>{const row=rows.find(r=>r.part.id===part.id);return row?rows.map(r=>r.part.id===part.id?{...r,quantity:Math.min(r.quantity+1,part.available??0)}:r):[...rows,{part,quantity:1}];});}
-  function checkout(){if(!identity?.id)return;try{sessionStorage.setItem("lab.borrow."+identity.id,JSON.stringify(borrowCart));router.push("/inventory/borrow?cart=1");}catch{setMessage("Không thể lưu giỏ mượn trên trình duyệt.");}}
+  const identity = useIdentity();
+  const key = "airl.catalog.bookmarks.2." + identity?.id;
   const [query, setQuery] = useState("");
   const [zone, setZone] = useState(initialZone);
   const [filters, setFilters] = useState<Filters>(initial);
@@ -75,7 +69,11 @@ export default function InventoryBrowser({
       try {
         const ids = JSON.parse(localStorage.getItem(key) || "[]");
         if (Array.isArray(ids))
-          setSaved(ids.filter((v) => typeof v === "string" && uuid.test(v)).slice(0, 100));
+          setSaved(
+            ids
+              .filter((v) => typeof v === "string" && uuid.test(v))
+              .slice(0, 100),
+          );
       } catch {
         /* Private browsing may disable persistent storage. */
       }
@@ -118,14 +116,19 @@ export default function InventoryBrowser({
     limit: String(size),
   });
   if (favorites) params.set("ids", saved.join(","));
-  const response = useRequest<Listing>(savedEmpty ? "" : api + "?" + params, retry, q.length >= 2 ? 240 : 0);
+  const response = useRequest<Listing>(
+    savedEmpty ? "" : api + "?" + params,
+    retry,
+    q.length >= 2 ? 240 : 0,
+  );
   const optionRequest = useRequest<Options>(api + "/filters", retry, 0);
   const options = optionRequest.data ?? noOptions;
   const listing = savedEmpty ? empty : (response.data ?? empty);
   const { items, total, limit } = listing;
   const error = response.error || optionRequest.error;
   const busy = response.pending || optionRequest.pending;
-  const suggestions = open && q.length >= 2 && !error && !busy ? items.slice(0, 5) : [];
+  const suggestions =
+    open && q.length >= 2 && !error && !busy ? items.slice(0, 5) : [];
 
   const filterCount = (Object.keys(initial) as (keyof Filters)[]).filter(
     (k) => filters[k] !== initial[k],
@@ -137,7 +140,9 @@ export default function InventoryBrowser({
       setMessage("Đã đạt giới hạn 100 mục đã lưu.");
       return;
     }
-    const ids = has ? saved.filter((id) => id !== item.id) : [...saved, item.id];
+    const ids = has
+      ? saved.filter((id) => id !== item.id)
+      : [...saved, item.id];
     setSaved(ids);
     if (favorites && items.length === 1 && page > 1) setPage(page - 1);
     try {
@@ -169,7 +174,14 @@ export default function InventoryBrowser({
       event.preventDefault();
       setOpen(true);
       const n = Math.min(5, items.length);
-      if (n) setFocus(event.key === "ArrowDown" ? (focus + 1) % n : focus <= 0 ? n - 1 : focus - 1);
+      if (n)
+        setFocus(
+          event.key === "ArrowDown"
+            ? (focus + 1) % n
+            : focus <= 0
+              ? n - 1
+              : focus - 1,
+        );
     }
     if (event.key === "Enter") {
       event.preventDefault();
@@ -186,24 +198,19 @@ export default function InventoryBrowser({
   }
 
   return (
-  <>
-    <div className="frame module-inventory">
-      <ModuleNav
-        module="inventory"
-        saved={favorites}
-        zone={zone}
-      />
-    </div>
+    <>
       <main className="frame">
-        <section className="hero" aria-label="Tra cứu">
-          <div className="blueprint" />
-          <div className="hero-art" />
-          <h1>{favorites ? "Linh kiện đã lưu" : "Kho linh kiện"}</h1>
-          <p>
-            {favorites
-              ? "Các linh kiện bạn đã đánh dấu trên trình duyệt này."
-              : "Tra cứu linh kiện, số lượng và vị trí trong phòng Lab."}
-          </p>
+        <section className="catalog-search" aria-label="Tra cứu">
+          <div className="split page-head">
+            <h1>{favorites ? "Linh kiện đã lưu" : "Tra cứu linh kiện"}</h1>
+            <Link
+              className="saved-link"
+              href={favorites ? "/inventory" : "/inventory?view=saved"}
+            >
+              <Bookmark size={16} />
+              {favorites ? "Tất cả" : "Đã lưu (" + saved.length + ")"}
+            </Link>
+          </div>
           <div
             className="search-wrap"
             onBlur={(e) => {
@@ -223,7 +230,9 @@ export default function InventoryBrowser({
                 aria-autocomplete="list"
                 aria-expanded={!!suggestions.length}
                 aria-controls="suggestions"
-                aria-activedescendant={suggestions[focus] ? "choice" + focus : undefined}
+                aria-activedescendant={
+                  suggestions[focus] ? "choice" + focus : undefined
+                }
                 placeholder="Tìm theo tên, model hoặc thông số..."
                 value={query}
                 onKeyDown={keydown}
@@ -281,7 +290,9 @@ export default function InventoryBrowser({
                     </small>
                   </span>
                   <span className={status(item)}>
-                    {item.available === null ? "Chưa kiểm kê" : `${item.available} ${item.unit}`}
+                    {item.available === null
+                      ? "Chưa kiểm kê"
+                      : `${item.available} ${item.unit}`}
                   </span>
                 </button>
               ))}
@@ -289,7 +300,7 @@ export default function InventoryBrowser({
           </div>
         </section>
 
-        <div className="bw-catalog-actions"><button disabled={!borrowCart.length} onClick={checkout}>Giỏ mượn ({borrowCart.reduce((n,r)=>n+r.quantity,0)}) · Đăng ký</button>{borrowCart.length>0&&<button onClick={()=>setBorrowCart([])}>Xóa giỏ</button>}</div>
+        <CartButton />
         <div className="toolbar" ref={results}>
           <div className="zones" aria-label="Chọn khu" role="group">
             <button
@@ -323,7 +334,10 @@ export default function InventoryBrowser({
               onClick={() => setModal("filters")}
             >
               <SlidersHorizontal size={17} />
-              Bộ lọc{filterCount > 0 && <span className="counter">{filterCount}</span>}
+              Bộ lọc
+              {filterCount > 0 && (
+                <span className="counter">{filterCount}</span>
+              )}
             </button>
             <div className="views">
               <button
@@ -351,8 +365,12 @@ export default function InventoryBrowser({
           <div className="applied-list">
             {filters.category && <span>{filters.category}</span>}
             {filters.condition && <span>{filters.condition}</span>}
-            {filters.status && <span>{states[filters.status as keyof typeof states]}</span>}
-            {filters.sort !== "default" && <span>{sorts[filters.sort as keyof typeof sorts]}</span>}
+            {filters.status && (
+              <span>{states[filters.status as keyof typeof states]}</span>
+            )}
+            {filters.sort !== "default" && (
+              <span>{sorts[filters.sort as keyof typeof sorts]}</span>
+            )}
             {filterCount > 0 && (
               <button
                 onClick={() => {
@@ -388,7 +406,11 @@ export default function InventoryBrowser({
           ) : !items.length ? (
             <div className="empty" role="status">
               {savedEmpty ? <PackageOpen /> : <SearchX />}
-              <h2>{savedEmpty ? "Bạn chưa lưu linh kiện nào" : "Không tìm thấy linh kiện"}</h2>
+              <h2>
+                {savedEmpty
+                  ? "Bạn chưa lưu linh kiện nào"
+                  : "Không tìm thấy linh kiện"}
+              </h2>
               <p>
                 {savedEmpty
                   ? "Nhấn biểu tượng dấu trang cạnh linh kiện để lưu tại đây."
@@ -419,7 +441,9 @@ export default function InventoryBrowser({
                   const state = status(item);
                   const active = saved.includes(item.id);
                   const label =
-                    item.zone === "A" && item.available !== null ? "Kiểm kê " + counted(item) : "";
+                    item.zone === "A" && item.available !== null
+                      ? "Kiểm kê " + counted(item)
+                      : "";
                   return (
                     <article key={item.id}>
                       <button className="record" onClick={() => detail(item)}>
@@ -450,8 +474,9 @@ export default function InventoryBrowser({
                           )}
                           {label && <small>{label}</small>}
                         </span>
-                        <span className={`badge ${state}`}>{states[state]}</span>
-                        <ChevronRight className="forward" />
+                        <span className={`badge ${state}`}>
+                          {states[state]}
+                        </span>
                       </button>
                       <button
                         className="icon save"
@@ -462,7 +487,7 @@ export default function InventoryBrowser({
                       >
                         <Bookmark fill={active ? "currentColor" : "none"} />
                       </button>
-                      <div className="bw-catalog-actions"><button disabled={!item.available||(borrowCart.find(r=>r.part.id===item.id)?.quantity??0)>=item.available} onClick={()=>addBorrow(item)}>+ Mượn {borrowCart.find(r=>r.part.id===item.id)?.quantity||""}</button></div>
+                      <AddPart part={item} />
                     </article>
                   );
                 })}
@@ -485,7 +510,9 @@ export default function InventoryBrowser({
       </main>
       {modal && (
         <Dialog
-          title={modal === "filters" ? "Bộ lọc và sắp xếp" : "Chi tiết linh kiện"}
+          title={
+            modal === "filters" ? "Bộ lọc và sắp xếp" : "Chi tiết linh kiện"
+          }
           onClose={() => setModal(null)}
         >
           {modal === "filters" ? (
@@ -499,7 +526,14 @@ export default function InventoryBrowser({
               }}
             />
           ) : (
-            <Detail item={modal} saved={saved.includes(modal.id)} onSave={() => save(modal)} />
+            <>
+              <Detail
+                item={modal}
+                saved={saved.includes(modal.id)}
+                onSave={() => save(modal)}
+              />
+              <AddPart part={modal} after={() => setModal(null)} />
+            </>
           )}
         </Dialog>
       )}

@@ -11,7 +11,7 @@ import {
   Save,
   X,
 } from "lucide-react";
-import { ModuleNav } from "@/components/layout/module-nav";
+
 import { useIdentity } from "@/features/account/session";
 import {
   manageApi,
@@ -19,10 +19,7 @@ import {
   type ManageOptions,
   type Stock,
 } from "./manage-api";
-import {
-  submitCount,
-  type CountResult,
-} from "./count-api";
+import { submitCount, type CountResult } from "./count-api";
 
 const MAX_QUANTITY = 2147483647;
 const BATCH_LIMIT = 100;
@@ -38,9 +35,7 @@ const zoneLabel = (code: string) =>
   code === "TOOLS" ? "Dụng cụ" : `Khu ${code}`;
 
 const formatNumber = (value: number | null) =>
-  value === null
-    ? "Chưa kiểm kê"
-    : value.toLocaleString("vi-VN");
+  value === null ? "Chưa kiểm kê" : value.toLocaleString("vi-VN");
 
 function normalize(value: string) {
   return value
@@ -72,14 +67,12 @@ export default function CountWorkspace({
   initialZone: string;
 }) {
   const user = useIdentity();
-  const authorized =
-    user?.role === "ADMIN" || user?.role === "MANAGER";
+  const authorized = user?.role === "ADMIN" || user?.role === "MANAGER";
 
   const userId = user?.id;
   const role = user?.role;
 
-  const [options, setOptions] =
-    useState<ManageOptions | null>(null);
+  const [options, setOptions] = useState<ManageOptions | null>(null);
   const [zoneId, setZoneId] = useState("");
   const [items, setItems] = useState<Stock[]>([]);
   const [drafts, setDrafts] = useState<Drafts>({});
@@ -92,8 +85,7 @@ export default function CountWorkspace({
   const [retry, setRetry] = useState(0);
   const [refresh, setRefresh] = useState(0);
   const [confirming, setConfirming] = useState(false);
-  const [result, setResult] =
-    useState<CountResult | null>(null);
+  const [result, setResult] = useState<CountResult | null>(null);
 
   const submitLock = useRef(false);
 
@@ -108,8 +100,7 @@ export default function CountWorkspace({
         if (controller.signal.aborted) return;
 
         const zone =
-          data.zones.find((item) => item.code === initialZone) ??
-          data.zones[0];
+          data.zones.find((item) => item.code === initialZone) ?? data.zones[0];
 
         setOptions(data);
         setOptionsError("");
@@ -154,10 +145,7 @@ export default function CountWorkspace({
             }
           }
 
-          if (
-            data.items.length === 0 ||
-            page * data.limit >= data.total
-          ) {
+          if (data.items.length === 0 || page * data.limit >= data.total) {
             break;
           }
 
@@ -184,29 +172,27 @@ export default function CountWorkspace({
     return () => controller.abort();
   }, [zoneId, refresh, authorized, userId, role]);
 
-  const zone = options?.zones.find(
-    (item) => item.id === zoneId,
-  );
+  const zone = options?.zones.find((item) => item.id === zoneId);
 
   const normalizedQuery = normalize(query);
 
   const visible = items.filter((item) => {
-    const text = normalize([
-      item.component.name,
-      item.component.model,
-      item.component.specs,
-      item.component.category.name,
-      item.location,
-    ].filter(Boolean).join(" "));
+    const text = normalize(
+      [
+        item.component.name,
+        item.component.model,
+        item.component.specs,
+        item.component.category.name,
+        item.location,
+      ]
+        .filter(Boolean)
+        .join(" "),
+    );
 
-    return normalizedQuery
-      .split(/\s+/)
-      .every((word) => text.includes(word));
+    return normalizedQuery.split(/\s+/).every((word) => text.includes(word));
   });
 
-  const entered = items.filter(
-    (item) => drafts[item.id]?.actual.trim(),
-  );
+  const entered = items.filter((item) => drafts[item.id]?.actual.trim());
 
   const selected = entered.filter((item) =>
     validQuantity(drafts[item.id].actual),
@@ -220,22 +206,22 @@ export default function CountWorkspace({
       Number(drafts[item.id].actual) === item.available,
   ).length;
 
-  const initialized = selected.filter(
-    (item) => item.available === null,
-  ).length;
+  const initialized = selected.filter((item) => item.available === null).length;
 
   const adjusted = selected.length - matched - initialized;
 
-  const missingReason = selected.filter((item) =>
-    item.available !== null &&
-    Number(drafts[item.id].actual) !== item.available &&
-    !drafts[item.id].note.trim() &&
-    !note.trim(),
+  const missingReason = selected.filter(
+    (item) =>
+      item.available !== null &&
+      Number(drafts[item.id].actual) !== item.available &&
+      !drafts[item.id].note.trim() &&
+      !note.trim(),
   ).length;
 
-  const dirty = Object.values(drafts).some(
-    (draft) => draft.actual.trim() || draft.note.trim(),
-  ) || !!note.trim();
+  const dirty =
+    Object.values(drafts).some(
+      (draft) => draft.actual.trim() || draft.note.trim(),
+    ) || !!note.trim();
 
   const canSave =
     !loading &&
@@ -246,11 +232,7 @@ export default function CountWorkspace({
     invalidCount === 0 &&
     missingReason === 0;
 
-  function changeDraft(
-    id: string,
-    key: keyof Draft,
-    value: string,
-  ) {
+  function changeDraft(id: string, key: keyof Draft, value: string) {
     setDrafts((previous) => ({
       ...previous,
       [id]: {
@@ -262,8 +244,11 @@ export default function CountWorkspace({
   }
 
   function discardAllowed() {
-    return !dirty || window.confirm(
-      "Bạn có dữ liệu kiểm kê chưa lưu. Bạn có muốn bỏ dữ liệu này không?",
+    return (
+      !dirty ||
+      window.confirm(
+        "Bạn có dữ liệu kiểm kê chưa lưu. Bạn có muốn bỏ dữ liệu này không?",
+      )
     );
   }
 
@@ -296,12 +281,7 @@ export default function CountWorkspace({
   }
 
   async function save() {
-    if (
-      !zone ||
-      !canSave ||
-      !confirming ||
-      submitLock.current
-    ) {
+    if (!zone || !canSave || !confirming || submitLock.current) {
       return;
     }
 
@@ -323,10 +303,7 @@ export default function CountWorkspace({
       });
 
       const updated = new Map(
-        response.items.map((item) => [
-          item.inventoryId,
-          item,
-        ]),
+        response.items.map((item) => [item.inventoryId, item]),
       );
 
       setItems((previous) =>
@@ -411,22 +388,10 @@ export default function CountWorkspace({
 
   return (
     <>
-      <div className="frame module-inventory">
-        <ModuleNav module="inventory" zone={zone.code} />
-      </div>
-
       <main className="frame im-page">
         <section className="im-heading">
           <div>
-            <span className="im-eyebrow">
-              <ClipboardCheck size={16} />
-              KIỂM KÊ KHO
-            </span>
             <h1>Kiểm kê linh kiện</h1>
-            <p>
-              Xác nhận số lượng thực tế và điều chỉnh
-              chênh lệch tồn kho.
-            </p>
           </div>
           <button
             type="button"
@@ -494,10 +459,9 @@ export default function CountWorkspace({
             <div>
               <strong>Kiểm kê thành công</strong>
               <p>
-                Đã lưu {result.total} linh kiện:
-                {" "}{result.matched} khớp,
-                {" "}{result.adjusted} điều chỉnh,
-                {" "}{result.initialized} kiểm kê lần đầu.
+                Đã lưu {result.total} linh kiện: {result.matched} khớp,{" "}
+                {result.adjusted} điều chỉnh, {result.initialized} kiểm kê lần
+                đầu.
               </p>
               <small>{formatDate(result.countedAt)}</small>
             </div>
@@ -574,9 +538,7 @@ export default function CountWorkspace({
                         : null;
 
                     const changed =
-                      valid &&
-                      difference !== null &&
-                      difference !== 0;
+                      valid && difference !== null && difference !== 0;
 
                     const invalid = actual !== "" && !valid;
 
@@ -621,11 +583,7 @@ export default function CountWorkspace({
                             disabled={busy || confirming}
                             aria-label={`Số lượng thực tế ${item.component.name}`}
                             onChange={(e) =>
-                              changeDraft(
-                                item.id,
-                                "actual",
-                                e.target.value,
-                              )
+                              changeDraft(item.id, "actual", e.target.value)
                             }
                           />
                         </td>
@@ -657,18 +615,12 @@ export default function CountWorkspace({
                             maxLength={2000}
                             value={draft?.note ?? ""}
                             placeholder={
-                              changed
-                                ? "Nhập lý do..."
-                                : "Không bắt buộc"
+                              changed ? "Nhập lý do..." : "Không bắt buộc"
                             }
                             disabled={busy || confirming}
                             aria-label={`Ghi chú ${item.component.name}`}
                             onChange={(e) =>
-                              changeDraft(
-                                item.id,
-                                "note",
-                                e.target.value,
-                              )
+                              changeDraft(item.id, "note", e.target.value)
                             }
                           />
                         </td>
@@ -702,15 +654,13 @@ export default function CountWorkspace({
 
           {missingReason > 0 && (
             <div className="im-notice">
-              Cần nhập lý do cho {missingReason} linh kiện
-              có chênh lệch.
+              Cần nhập lý do cho {missingReason} linh kiện có chênh lệch.
             </div>
           )}
 
           {selected.length > BATCH_LIMIT && (
             <div className="im-notice">
-              Mỗi lần chỉ được lưu tối đa {BATCH_LIMIT}
-              {" "}linh kiện.
+              Mỗi lần chỉ được lưu tối đa {BATCH_LIMIT} linh kiện.
             </div>
           )}
 
@@ -718,13 +668,12 @@ export default function CountWorkspace({
             <div className="ic-confirm">
               <strong>Xác nhận kết quả kiểm kê</strong>
               <p>
-                Số lượng tồn kho của {selected.length}
-                {" "}linh kiện sẽ được cập nhật theo số lượng
-                thực tế đã nhập.
+                Số lượng tồn kho của {selected.length} linh kiện sẽ được cập
+                nhật theo số lượng thực tế đã nhập.
               </p>
               <p>
-                {matched} khớp · {adjusted} điều chỉnh ·
-                {" "}{initialized} kiểm kê lần đầu.
+                {matched} khớp · {adjusted} điều chỉnh · {initialized} kiểm kê
+                lần đầu.
               </p>
             </div>
           )}

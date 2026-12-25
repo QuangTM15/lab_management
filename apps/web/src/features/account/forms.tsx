@@ -107,9 +107,11 @@ export function AuthForm({ screen }: { screen: Screen }) {
         else {
           const next = params.get("next") || "";
           window.location.assign(
-            /^\/(inventory|profile|admin|members|manager)(\?.*)?$/.test(next)
+            /^\/(dashboard|inventory(?:\/(?:manage|count|borrow))?|profile|admin|members|manager)(\?.*)?$/.test(
+              next,
+            )
               ? next
-              : "/",
+              : "/dashboard",
           );
         }
       } else if (verify) window.location.replace("/pending-approval");
@@ -138,16 +140,9 @@ export function AuthForm({ screen }: { screen: Screen }) {
   }
   return (
     <main className="frame auth-shell account">
-      <section className="auth-intro">
-        <div className="blueprint" />
-        <div className="hero-art" />
-        <div className="eyebrow">Đại học FPT</div>
-        <h1>AI Robotics Lab</h1>
-        <p>Không gian làm việc của thành viên phòng Lab.</p>
-      </section>
       <section className="auth-panel">
         <ShieldCheck size={29} />
-        <h2>{titles[screen]}</h2>
+        <h1>{titles[screen]}</h1>
         {login && (
           <p>
             {params.has("updated")

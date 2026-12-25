@@ -1,31 +1,56 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useRef, useState, type FormEvent, type ReactNode } from "react";
 import {
-  Plus, Search, Pencil, PackagePlus, RefreshCw, Boxes,
-  MapPin, AlertCircle, CheckCircle2, X, Archive, ArchiveRestore,
+  useEffect,
+  useRef,
+  useState,
+  type FormEvent,
+  type ReactNode,
+} from "react";
+import {
+  Plus,
+  Search,
+  Pencil,
+  PackagePlus,
+  RefreshCw,
+  Boxes,
+  MapPin,
+  AlertCircle,
+  CheckCircle2,
+  X,
+  Archive,
+  ArchiveRestore,
 } from "lucide-react";
-import { ModuleNav } from "@/components/layout/module-nav";
+
 import Pagination from "@/components/ui/pagination";
 import { useIdentity } from "@/features/account/session";
 import { Dialog } from "./inventory-dialogs";
 import ArchiveDialog from "./archive-dialog";
 import {
-  manageApi, errorMessage,
-  type ManageOptions, type ManageListing, type Stock,
-  type Suggestion, type ComponentInput, type StockDetails, type Zone,
+  manageApi,
+  errorMessage,
+  type ManageOptions,
+  type ManageListing,
+  type Stock,
+  type Suggestion,
+  type ComponentInput,
+  type StockDetails,
+  type Zone,
 } from "./manage-api";
 
 const MAX_QUANTITY = 2147483647;
 const SUGGEST_DELAY = 500;
 const SEARCH_DELAY = 450;
 
-const zoneLabel = (code: string) => code === "TOOLS" ? "Dụng cụ" : `Khu ${code}`;
+const zoneLabel = (code: string) =>
+  code === "TOOLS" ? "Dụng cụ" : `Khu ${code}`;
 const nullable = (value: string) => value.trim() || null;
 
 function amount(value: number | null, unit: string) {
-  return value === null ? "Chưa kiểm kê" : `${value.toLocaleString("vi-VN")} ${unit}`;
+  return value === null
+    ? "Chưa kiểm kê"
+    : `${value.toLocaleString("vi-VN")} ${unit}`;
 }
 
 type Modal =
@@ -46,19 +71,30 @@ function Field({ label, children }: { label: string; children: ReactNode }) {
   );
 }
 
-function Notice({ children, success = false }: {
+function Notice({
+  children,
+  success = false,
+}: {
   children: ReactNode;
   success?: boolean;
 }) {
   return (
-    <div className={`im-notice ${success ? "is-success" : ""}`} role={success ? "status" : "alert"}>
+    <div
+      className={`im-notice ${success ? "is-success" : ""}`}
+      role={success ? "status" : "alert"}
+    >
       {success ? <CheckCircle2 size={18} /> : <AlertCircle size={18} />}
       <span>{children}</span>
     </div>
   );
 }
 
-function FormActions({ busy, disabled = false, label = "Lưu thay đổi", onClose }: {
+function FormActions({
+  busy,
+  disabled = false,
+  label = "Lưu thay đổi",
+  onClose,
+}: {
   busy: boolean;
   disabled?: boolean;
   label?: string;
@@ -66,23 +102,40 @@ function FormActions({ busy, disabled = false, label = "Lưu thay đổi", onClo
 }) {
   return (
     <div className="im-form-actions">
-      <button type="button" className="im-button" onClick={onClose} disabled={busy}>
+      <button
+        type="button"
+        className="im-button"
+        onClick={onClose}
+        disabled={busy}
+      >
         Hủy
       </button>
-      <button type="submit" className="im-button im-primary" disabled={busy || disabled}>
+      <button
+        type="submit"
+        className="im-button im-primary"
+        disabled={busy || disabled}
+      >
         {busy ? "Đang xử lý..." : label}
       </button>
     </div>
   );
 }
 
-function ComponentFields({ value, onChange, options, showName = true }: {
+function ComponentFields({
+  value,
+  onChange,
+  options,
+  showName = true,
+}: {
   value: ComponentInput;
   onChange: (value: ComponentInput) => void;
   options: ManageOptions;
   showName?: boolean;
 }) {
-  function change<K extends keyof ComponentInput>(key: K, next: ComponentInput[K]) {
+  function change<K extends keyof ComponentInput>(
+    key: K,
+    next: ComponentInput[K],
+  ) {
     onChange({ ...value, [key]: next });
   }
 
@@ -90,62 +143,99 @@ function ComponentFields({ value, onChange, options, showName = true }: {
     <>
       {showName && (
         <Field label="Tên linh kiện *">
-          <input required maxLength={180} value={value.name}
-            onChange={(e) => change("name", e.target.value)} />
+          <input
+            required
+            maxLength={180}
+            value={value.name}
+            onChange={(e) => change("name", e.target.value)}
+          />
         </Field>
       )}
       <div className="im-form-grid">
         <Field label="Model">
-          <input maxLength={100} value={value.model ?? ""}
+          <input
+            maxLength={100}
+            value={value.model ?? ""}
             placeholder="Ví dụ: ESP32-S3"
-            onChange={(e) => change("model", e.target.value)} />
+            onChange={(e) => change("model", e.target.value)}
+          />
         </Field>
         <Field label="Danh mục *">
-          <select required value={value.categoryId}
-            onChange={(e) => change("categoryId", e.target.value)}>
+          <select
+            required
+            value={value.categoryId}
+            onChange={(e) => change("categoryId", e.target.value)}
+          >
             <option value="">Chọn danh mục</option>
             {options.categories.map((category) => (
-              <option key={category.id} value={category.id}>{category.name}</option>
+              <option key={category.id} value={category.id}>
+                {category.name}
+              </option>
             ))}
           </select>
         </Field>
       </div>
       <Field label="Đơn vị tính *">
-        <input required maxLength={32} value={value.unit}
+        <input
+          required
+          maxLength={32}
+          value={value.unit}
           placeholder="Con, cái, kit, bộ..."
-          onChange={(e) => change("unit", e.target.value)} />
+          onChange={(e) => change("unit", e.target.value)}
+        />
       </Field>
       <Field label="Thông số kỹ thuật">
-        <textarea rows={2} maxLength={4000} value={value.specs ?? ""}
-          onChange={(e) => change("specs", e.target.value)} />
+        <textarea
+          rows={2}
+          maxLength={4000}
+          value={value.specs ?? ""}
+          onChange={(e) => change("specs", e.target.value)}
+        />
       </Field>
       <Field label="Mô tả">
-        <textarea rows={2} maxLength={4000} value={value.description ?? ""}
-          onChange={(e) => change("description", e.target.value)} />
+        <textarea
+          rows={2}
+          maxLength={4000}
+          value={value.description ?? ""}
+          onChange={(e) => change("description", e.target.value)}
+        />
       </Field>
     </>
   );
 }
 
-function StockFields({ value, onChange }: {
+function StockFields({
+  value,
+  onChange,
+}: {
   value: StockDetails;
   onChange: (value: StockDetails) => void;
 }) {
   return (
     <>
       <Field label="Vị trí lưu trữ">
-        <input maxLength={500} value={value.location ?? ""}
+        <input
+          maxLength={500}
+          value={value.location ?? ""}
           placeholder="Ví dụ: Kệ 01, khay 03"
-          onChange={(e) => onChange({ ...value, location: e.target.value })} />
+          onChange={(e) => onChange({ ...value, location: e.target.value })}
+        />
       </Field>
       <Field label="Tình trạng">
-        <input maxLength={80} value={value.condition ?? ""}
+        <input
+          maxLength={80}
+          value={value.condition ?? ""}
           placeholder="Mới, đã sử dụng..."
-          onChange={(e) => onChange({ ...value, condition: e.target.value })} />
+          onChange={(e) => onChange({ ...value, condition: e.target.value })}
+        />
       </Field>
       <Field label="Ghi chú">
-        <textarea rows={2} maxLength={2000} value={value.note ?? ""}
-          onChange={(e) => onChange({ ...value, note: e.target.value })} />
+        <textarea
+          rows={2}
+          maxLength={2000}
+          value={value.note ?? ""}
+          onChange={(e) => onChange({ ...value, note: e.target.value })}
+        />
       </Field>
     </>
   );
@@ -170,7 +260,12 @@ function cleanStock(value: StockDetails): StockDetails {
   };
 }
 
-function CreateForm({ options, initialZone, onClose, onComplete }: {
+function CreateForm({
+  options,
+  initialZone,
+  onClose,
+  onComplete,
+}: {
   options: ManageOptions;
   initialZone: Zone;
   onClose: () => void;
@@ -271,24 +366,28 @@ function CreateForm({ options, initialZone, onClose, onComplete }: {
   const count = Number(quantity);
   const note = (stock.note ?? "").trim();
 
-  const validQuantity = quantity.trim() !== "" &&
+  const validQuantity =
+    quantity.trim() !== "" &&
     Number.isInteger(count) &&
     count >= (receiving ? 1 : 0) &&
     count <= MAX_QUANTITY;
 
   const cannotReceive = receiving && selected?.available === null;
-  const overflow = receiving && selected?.available !== null &&
+  const overflow =
+    receiving &&
+    selected?.available !== null &&
     (selected?.available ?? 0) + count > MAX_QUANTITY;
 
-  const validRestore = !restoring || (
-    !!selected?.inventoryId &&
-    !!selected?.updatedAt &&
-    selected.available === 0 &&
-    note.length > 0 &&
-    note.length <= 2000
-  );
+  const validRestore =
+    !restoring ||
+    (!!selected?.inventoryId &&
+      !!selected?.updatedAt &&
+      selected.available === 0 &&
+      note.length > 0 &&
+      note.length <= 2000);
 
-  const canSubmit = canSelect &&
+  const canSubmit =
+    canSelect &&
     mode !== "search" &&
     !cannotReceive &&
     !overflow &&
@@ -317,7 +416,10 @@ function CreateForm({ options, initialZone, onClose, onComplete }: {
         }
 
         await manageApi.restoreAndReceive(
-          selected.inventoryId, count, note, selected.updatedAt,
+          selected.inventoryId,
+          count,
+          note,
+          selected.updatedAt,
         );
         onComplete("Đã khôi phục linh kiện và nhập thêm số lượng.");
         return;
@@ -342,7 +444,10 @@ function CreateForm({ options, initialZone, onClose, onComplete }: {
       }
 
       if (mode === "new") {
-        await manageApi.create({ ...data, component: cleanComponent(component) });
+        await manageApi.create({
+          ...data,
+          component: cleanComponent(component),
+        });
         onComplete("Đã tạo linh kiện mới.");
       }
     } catch (e) {
@@ -366,9 +471,14 @@ function CreateForm({ options, initialZone, onClose, onComplete }: {
           </select>
         </Field>
         <Field label="Tên linh kiện *">
-          <input required maxLength={180} autoComplete="off"
-            value={component.name} placeholder="Nhập tên để kiểm tra trùng..."
-            onChange={(e) => changeName(e.target.value)} />
+          <input
+            required
+            maxLength={180}
+            autoComplete="off"
+            value={component.name}
+            placeholder="Nhập tên để kiểm tra trùng..."
+            onChange={(e) => changeName(e.target.value)}
+          />
         </Field>
         <div className="im-search-status" role="status">
           <span className="im-hint">
@@ -385,11 +495,15 @@ function CreateForm({ options, initialZone, onClose, onComplete }: {
         {searchError && (
           <Notice>
             {searchError}
-            <button type="button" className="im-text-button" onClick={() => {
-              setSearchError("");
-              setCheckedKey("");
-              setRetry((value) => value + 1);
-            }}>
+            <button
+              type="button"
+              className="im-text-button"
+              onClick={() => {
+                setSearchError("");
+                setCheckedKey("");
+                setRetry((value) => value + 1);
+              }}
+            >
               Thử lại
             </button>
           </Notice>
@@ -402,10 +516,17 @@ function CreateForm({ options, initialZone, onClose, onComplete }: {
             </p>
             <div className="im-suggestion-list">
               {suggestions.map((item) => (
-                <button type="button" className="im-suggestion"
-                  key={item.componentId} disabled={!canSelect}
-                  aria-pressed={mode === "existing" && selected?.componentId === item.componentId}
-                  onClick={() => selectSuggestion(item)}>
+                <button
+                  type="button"
+                  className="im-suggestion"
+                  key={item.componentId}
+                  disabled={!canSelect}
+                  aria-pressed={
+                    mode === "existing" &&
+                    selected?.componentId === item.componentId
+                  }
+                  onClick={() => selectSuggestion(item)}
+                >
                   <span className="im-suggestion-info">
                     <strong>{item.name}</strong>
                     <small>{item.specs || item.model || item.category}</small>
@@ -418,39 +539,52 @@ function CreateForm({ options, initialZone, onClose, onComplete }: {
                     </small>
                   </span>
                   <span className="im-match">
-                    {Math.round(item.score * 100)}%
-                    <small>Tương đồng</small>
+                    {Math.round(item.score * 100)}%<small>Tương đồng</small>
                   </span>
                 </button>
               ))}
               {!suggestions.length && (
                 <div className="im-suggestion-empty">
-                  {pending ? "Đang kiểm tra danh mục..." : "Không tìm thấy linh kiện tương tự."}
+                  {pending
+                    ? "Đang kiểm tra danh mục..."
+                    : "Không tìm thấy linh kiện tương tự."}
                 </div>
               )}
             </div>
-            <button type="button" className="im-button im-new-option"
-              disabled={!canSelect} aria-pressed={mode === "new"}
+            <button
+              type="button"
+              className="im-button im-new-option"
+              disabled={!canSelect}
+              aria-pressed={mode === "new"}
               onClick={() => {
                 setSelected(null);
                 setMode("new");
                 setError("");
-              }}>
+              }}
+            >
               <Plus size={17} />
-              {suggestions.length ? "Không trùng — Tạo linh kiện mới" : "Tạo linh kiện mới"}
+              {suggestions.length
+                ? "Không trùng — Tạo linh kiện mới"
+                : "Tạo linh kiện mới"}
             </button>
           </section>
         )}
         {mode === "new" && (
-          <ComponentFields value={component} onChange={setComponent}
-            options={options} showName={false} />
+          <ComponentFields
+            value={component}
+            onChange={setComponent}
+            options={options}
+            showName={false}
+          />
         )}
         {mode !== "search" && (
           <>
             {receiving && selected && (
               <div className="im-summary">
                 <strong>{selected.name}</strong>
-                <span>Hiện có: {amount(selected.available, selected.unit)}</span>
+                <span>
+                  Hiện có: {amount(selected.available, selected.unit)}
+                </span>
                 {restoring && <span>Trạng thái: Đã lưu trữ</span>}
               </div>
             )}
@@ -461,48 +595,86 @@ function CreateForm({ options, initialZone, onClose, onComplete }: {
                   <strong>Khôi phục và nhập kho</strong>
                   <p>
                     Linh kiện sẽ tự động được khôi phục khi xác nhận nhập kho.
-                    Thông tin, vị trí lưu trữ và lịch sử trước đây được giữ nguyên.
+                    Thông tin, vị trí lưu trữ và lịch sử trước đây được giữ
+                    nguyên.
                   </p>
                 </div>
               </div>
             )}
             {!receiving && (
               <label className="im-check">
-                <input type="checkbox" checked={unknown}
-                  onChange={(e) => setUnknown(e.target.checked)} />
+                <input
+                  type="checkbox"
+                  checked={unknown}
+                  onChange={(e) => setUnknown(e.target.checked)}
+                />
                 Chưa xác định số lượng
               </label>
             )}
             {(!unknown || receiving) && (
-              <Field label={receiving ? "Số lượng nhập thêm *" : "Số lượng ban đầu *"}>
-                <input type="number" required min={receiving ? 1 : 0}
-                  max={MAX_QUANTITY} step={1} value={quantity}
-                  onChange={(e) => setQuantity(e.target.value)} />
+              <Field
+                label={
+                  receiving ? "Số lượng nhập thêm *" : "Số lượng ban đầu *"
+                }
+              >
+                <input
+                  type="number"
+                  required
+                  min={receiving ? 1 : 0}
+                  max={MAX_QUANTITY}
+                  step={1}
+                  value={quantity}
+                  onChange={(e) => setQuantity(e.target.value)}
+                />
               </Field>
             )}
-            {receiving && selected && selected.available !== null && validQuantity && !overflow && (
-              <div className="im-preview">
-                <span>{restoring ? "Tồn kho sau khi khôi phục" : "Sau khi nhập"}</span>
-                <strong>{amount(selected.available + count, selected.unit)}</strong>
-              </div>
-            )}
+            {receiving &&
+              selected &&
+              selected.available !== null &&
+              validQuantity &&
+              !overflow && (
+                <div className="im-preview">
+                  <span>
+                    {restoring ? "Tồn kho sau khi khôi phục" : "Sau khi nhập"}
+                  </span>
+                  <strong>
+                    {amount(selected.available + count, selected.unit)}
+                  </strong>
+                </div>
+              )}
             {cannotReceive && (
               <Notice>
-                Linh kiện chưa được kiểm kê. Cần xác định tồn kho trước khi nhập thêm.
+                Linh kiện chưa được kiểm kê. Cần xác định tồn kho trước khi nhập
+                thêm.
               </Notice>
             )}
             {overflow && <Notice>Số lượng vượt giới hạn cho phép.</Notice>}
-            {restoring && (!selected?.updatedAt || selected.available !== 0) && (
-              <Notice>Dữ liệu lưu trữ không hợp lệ. Vui lòng tìm kiếm lại.</Notice>
-            )}
+            {restoring &&
+              (!selected?.updatedAt || selected.available !== 0) && (
+                <Notice>
+                  Dữ liệu lưu trữ không hợp lệ. Vui lòng tìm kiếm lại.
+                </Notice>
+              )}
             {receiving ? (
-              <Field label={restoring ? "Lý do khôi phục và nhập kho *" : "Ghi chú nhập kho"}>
-                <textarea rows={3} required={restoring} maxLength={2000}
+              <Field
+                label={
+                  restoring
+                    ? "Lý do khôi phục và nhập kho *"
+                    : "Ghi chú nhập kho"
+                }
+              >
+                <textarea
+                  rows={3}
+                  required={restoring}
+                  maxLength={2000}
                   value={stock.note ?? ""}
-                  placeholder={restoring
-                    ? "Ví dụ: Nhập thêm linh kiện phục vụ dự án mới..."
-                    : "Ghi chú nhập kho (không bắt buộc)"}
-                  onChange={(e) => setStock({ ...stock, note: e.target.value })} />
+                  placeholder={
+                    restoring
+                      ? "Ví dụ: Nhập thêm linh kiện phục vụ dự án mới..."
+                      : "Ghi chú nhập kho (không bắt buộc)"
+                  }
+                  onChange={(e) => setStock({ ...stock, note: e.target.value })}
+                />
               </Field>
             ) : (
               <StockFields value={stock} onChange={setStock} />
@@ -511,12 +683,21 @@ function CreateForm({ options, initialZone, onClose, onComplete }: {
         )}
       </fieldset>
       {error && <Notice>{error}</Notice>}
-      <FormActions busy={busy} disabled={!canSubmit} label={submitLabel} onClose={onClose} />
+      <FormActions
+        busy={busy}
+        disabled={!canSubmit}
+        label={submitLabel}
+        onClose={onClose}
+      />
     </form>
   );
 }
 
-function ReceiveForm({ item, onClose, onComplete }: {
+function ReceiveForm({
+  item,
+  onClose,
+  onComplete,
+}: {
   item: Stock;
   onClose: () => void;
   onComplete: Complete;
@@ -528,7 +709,8 @@ function ReceiveForm({ item, onClose, onComplete }: {
   const locked = useRef(false);
 
   const count = Number(quantity);
-  const valid = quantity.trim() !== "" &&
+  const valid =
+    quantity.trim() !== "" &&
     item.active &&
     item.available !== null &&
     Number.isInteger(count) &&
@@ -561,30 +743,56 @@ function ReceiveForm({ item, onClose, onComplete }: {
         <span>{zoneLabel(item.zone.code)}</span>
         <span>Hiện có: {amount(item.available, item.component.unit)}</span>
       </div>
-      {item.available === null && <Notice>Cần kiểm kê trước khi nhập thêm.</Notice>}
+      {item.available === null && (
+        <Notice>Cần kiểm kê trước khi nhập thêm.</Notice>
+      )}
       <fieldset disabled={busy}>
         <Field label="Số lượng nhập thêm *">
-          <input type="number" min={1} max={MAX_QUANTITY} step={1}
-            required value={quantity} onChange={(e) => setQuantity(e.target.value)} />
+          <input
+            type="number"
+            min={1}
+            max={MAX_QUANTITY}
+            step={1}
+            required
+            value={quantity}
+            onChange={(e) => setQuantity(e.target.value)}
+          />
         </Field>
         <Field label="Ghi chú nhập kho">
-          <textarea rows={3} maxLength={2000} value={note}
-            onChange={(e) => setNote(e.target.value)} />
+          <textarea
+            rows={3}
+            maxLength={2000}
+            value={note}
+            onChange={(e) => setNote(e.target.value)}
+          />
         </Field>
       </fieldset>
       {valid && (
         <div className="im-preview">
           <span>Sau khi nhập</span>
-          <strong>{amount((item.available ?? 0) + count, item.component.unit)}</strong>
+          <strong>
+            {amount((item.available ?? 0) + count, item.component.unit)}
+          </strong>
         </div>
       )}
       {error && <Notice>{error}</Notice>}
-      <FormActions busy={busy} disabled={!valid} label="Xác nhận nhập thêm" onClose={onClose} />
+      <FormActions
+        busy={busy}
+        disabled={!valid}
+        label="Xác nhận nhập thêm"
+        onClose={onClose}
+      />
     </form>
   );
 }
 
-function EditForm({ item, kind, options, onClose, onComplete }: {
+function EditForm({
+  item,
+  kind,
+  options,
+  onClose,
+  onComplete,
+}: {
   item: Stock;
   kind: "stock" | "component";
   options: ManageOptions;
@@ -618,7 +826,10 @@ function EditForm({ item, kind, options, onClose, onComplete }: {
 
     try {
       if (kind === "component") {
-        await manageApi.updateComponent(item.componentId, cleanComponent(component));
+        await manageApi.updateComponent(
+          item.componentId,
+          cleanComponent(component),
+        );
       } else {
         await manageApi.updateStock(item.id, cleanStock(stock));
       }
@@ -639,13 +850,17 @@ function EditForm({ item, kind, options, onClose, onComplete }: {
       </div>
       {kind === "component" && (
         <Notice>
-          Thông tin chung có thể được sử dụng ở nhiều khu vực.
-          Backend sẽ kiểm tra quyền trước khi lưu.
+          Thông tin chung có thể được sử dụng ở nhiều khu vực. Backend sẽ kiểm
+          tra quyền trước khi lưu.
         </Notice>
       )}
       <fieldset disabled={busy}>
         {kind === "component" ? (
-          <ComponentFields value={component} onChange={setComponent} options={options} />
+          <ComponentFields
+            value={component}
+            onChange={setComponent}
+            options={options}
+          />
         ) : (
           <StockFields value={stock} onChange={setStock} />
         )}
@@ -656,7 +871,11 @@ function EditForm({ item, kind, options, onClose, onComplete }: {
   );
 }
 
-export default function ManageWorkspace({ initialZone }: { initialZone: string }) {
+export default function ManageWorkspace({
+  initialZone,
+}: {
+  initialZone: string;
+}) {
   const user = useIdentity();
   const [options, setOptions] = useState<ManageOptions | null>(null);
   const [zoneId, setZoneId] = useState("");
@@ -671,7 +890,8 @@ export default function ManageWorkspace({ initialZone }: { initialZone: string }
   const [optionsRetry, setOptionsRetry] = useState(0);
   const [modal, setModal] = useState<Modal | null>(null);
   const [notice, setNotice] = useState("");
-  const [inventoryState, setInventoryState] = useState<InventoryState>("active");
+  const [inventoryState, setInventoryState] =
+    useState<InventoryState>("active");
   const [archiveItem, setArchiveItem] = useState<Stock | null>(null);
 
   const role = user?.role;
@@ -684,13 +904,15 @@ export default function ManageWorkspace({ initialZone }: { initialZone: string }
 
     const controller = new AbortController();
 
-    manageApi.options(controller.signal)
+    manageApi
+      .options(controller.signal)
       .then((data) => {
         if (controller.signal.aborted) return;
         setOptions(data);
         setOptionsError("");
 
-        const initial = data.zones.find((zone) => zone.code === initialZone) ?? data.zones[0];
+        const initial =
+          data.zones.find((zone) => zone.code === initialZone) ?? data.zones[0];
         setZoneId(initial?.id ?? "");
       })
       .catch((e) => {
@@ -704,21 +926,29 @@ export default function ManageWorkspace({ initialZone }: { initialZone: string }
     if (!zoneId || !authorized) return;
 
     const controller = new AbortController();
-    const timer = window.setTimeout(async () => {
-      setLoading(true);
-      setError("");
+    const timer = window.setTimeout(
+      async () => {
+        setLoading(true);
+        setError("");
 
-      try {
-        const data = await manageApi.list(
-          zoneId, searchQuery, page, limit, controller.signal, inventoryState,
-        );
-        if (!controller.signal.aborted) setListing(data);
-      } catch (e) {
-        if (!controller.signal.aborted) setError(errorMessage(e));
-      } finally {
-        if (!controller.signal.aborted) setLoading(false);
-      }
-    }, searchQuery ? SEARCH_DELAY : 0);
+        try {
+          const data = await manageApi.list(
+            zoneId,
+            searchQuery,
+            page,
+            limit,
+            controller.signal,
+            inventoryState,
+          );
+          if (!controller.signal.aborted) setListing(data);
+        } catch (e) {
+          if (!controller.signal.aborted) setError(errorMessage(e));
+        } finally {
+          if (!controller.signal.aborted) setLoading(false);
+        }
+      },
+      searchQuery ? SEARCH_DELAY : 0,
+    );
 
     return () => {
       window.clearTimeout(timer);
@@ -805,7 +1035,9 @@ export default function ManageWorkspace({ initialZone }: { initialZone: string }
     return (
       <main className="frame im-page">
         <Notice>Bạn không có quyền quản lý kho.</Notice>
-        <Link href="/inventory" className="im-button">Quay lại tra cứu</Link>
+        <Link href="/inventory" className="im-button">
+          Quay lại tra cứu
+        </Link>
       </main>
     );
   }
@@ -814,10 +1046,13 @@ export default function ManageWorkspace({ initialZone }: { initialZone: string }
     return (
       <main className="frame im-page">
         <Notice>{optionsError}</Notice>
-        <button className="im-button" onClick={() => {
-          setOptionsError("");
-          setOptionsRetry((value) => value + 1);
-        }}>
+        <button
+          className="im-button"
+          onClick={() => {
+            setOptionsError("");
+            setOptionsRetry((value) => value + 1);
+          }}
+        >
           Thử lại
         </button>
       </main>
@@ -836,7 +1071,9 @@ export default function ManageWorkspace({ initialZone }: { initialZone: string }
     return (
       <main className="frame im-page">
         <Notice>Bạn chưa được phân công khu vực quản lý.</Notice>
-        <Link href="/inventory" className="im-button">Quay lại tra cứu</Link>
+        <Link href="/inventory" className="im-button">
+          Quay lại tra cứu
+        </Link>
       </main>
     );
   }
@@ -845,7 +1082,7 @@ export default function ManageWorkspace({ initialZone }: { initialZone: string }
   const actionsDisabled = loading || !!error;
 
   const titles = {
-    create: "Thêm linh kiện",
+    create: "Nhập kho",
     receive: "Nhập thêm số lượng",
     stock: "Chỉnh sửa tồn kho",
     component: "Chỉnh sửa linh kiện",
@@ -853,29 +1090,28 @@ export default function ManageWorkspace({ initialZone }: { initialZone: string }
 
   return (
     <>
-      <div className="frame module-inventory">
-        <ModuleNav module="inventory" zone={zone.code} />
-      </div>
       <main className="frame im-page">
         <section className="im-heading">
           <div>
-            <span className="im-eyebrow">
-              <Boxes size={16} />
-              QUẢN LÝ KHO
-            </span>
-            <h1>Quản lý linh kiện</h1>
-            <p>Thêm, chỉnh sửa và cập nhật tồn kho trong khu vực được phân công.</p>
+            <h1>Quản lý kho</h1>
           </div>
-          <button className="im-button im-primary" onClick={() => setModal({ kind: "create" })}>
+          <button
+            className="im-button im-primary"
+            onClick={() => setModal({ kind: "create" })}
+          >
             <Plus size={19} />
-            Thêm linh kiện
+            Nhập kho
           </button>
         </section>
         <section className="im-zone-panel">
           <div className="im-zone-list">
             {options.zones.map((item) => (
-              <button type="button" key={item.id}
-                aria-pressed={zoneId === item.id} onClick={() => changeZone(item.id)}>
+              <button
+                type="button"
+                key={item.id}
+                aria-pressed={zoneId === item.id}
+                onClick={() => changeZone(item.id)}
+              >
                 {zoneLabel(item.code)}
               </button>
             ))}
@@ -888,13 +1124,19 @@ export default function ManageWorkspace({ initialZone }: { initialZone: string }
         {notice && <Notice success>{notice}</Notice>}
         <section className="im-catalog">
           <div className="im-state-tabs">
-            <button type="button" aria-pressed={inventoryState === "active"}
-              onClick={() => changeInventoryState("active")}>
+            <button
+              type="button"
+              aria-pressed={inventoryState === "active"}
+              onClick={() => changeInventoryState("active")}
+            >
               <Boxes size={17} />
               Đang hoạt động
             </button>
-            <button type="button" aria-pressed={inventoryState === "archived"}
-              onClick={() => changeInventoryState("archived")}>
+            <button
+              type="button"
+              aria-pressed={inventoryState === "archived"}
+              onClick={() => changeInventoryState("archived")}
+            >
               <Archive size={17} />
               Đã lưu trữ
             </button>
@@ -902,14 +1144,22 @@ export default function ManageWorkspace({ initialZone }: { initialZone: string }
           <div className="im-toolbar">
             <div className="im-search">
               <Search size={19} />
-              <input aria-label="Tìm linh kiện quản lý" maxLength={180}
-                placeholder="Tìm linh kiện trong khu..." value={query}
-                onChange={(e) => changeQuery(e.target.value)} />
+              <input
+                aria-label="Tìm linh kiện quản lý"
+                maxLength={180}
+                placeholder="Tìm linh kiện trong khu..."
+                value={query}
+                onChange={(e) => changeQuery(e.target.value)}
+              />
               <span className="im-search-indicator">
                 {loading && <span className="im-spinner" />}
               </span>
               {query && (
-                <button type="button" aria-label="Xóa tìm kiếm" onClick={() => changeQuery("")}>
+                <button
+                  type="button"
+                  aria-label="Xóa tìm kiếm"
+                  onClick={() => changeQuery("")}
+                >
                   <X size={17} />
                 </button>
               )}
@@ -923,9 +1173,13 @@ export default function ManageWorkspace({ initialZone }: { initialZone: string }
             <span>
               {listing
                 ? `${listing.total} bản ghi tồn kho`
-                : loading ? "Đang tải dữ liệu..." : "Chưa có dữ liệu"}
+                : loading
+                  ? "Đang tải dữ liệu..."
+                  : "Chưa có dữ liệu"}
             </span>
-            {loading && listing && <span className="im-updating">Đang cập nhật...</span>}
+            {loading && listing && (
+              <span className="im-updating">Đang cập nhật...</span>
+            )}
           </div>
           {error && <Notice>{error}</Notice>}
           <div className="im-results" aria-busy={loading}>
@@ -940,7 +1194,9 @@ export default function ManageWorkspace({ initialZone }: { initialZone: string }
                 <strong>
                   {loading
                     ? "Đang tìm linh kiện..."
-                    : error ? "Không thể tải danh sách" : "Không tìm thấy linh kiện"}
+                    : error
+                      ? "Không thể tải danh sách"
+                      : "Không tìm thấy linh kiện"}
                 </strong>
                 {!loading && !error && (
                   <span>
@@ -970,12 +1226,20 @@ export default function ManageWorkspace({ initialZone }: { initialZone: string }
                             <strong>{item.component.name}</strong>
                             <small>
                               {item.component.category.name}
-                              {item.component.model ? ` · ${item.component.model}` : ""}
+                              {item.component.model
+                                ? ` · ${item.component.model}`
+                                : ""}
                             </small>
                           </td>
                           <td>{item.location || "Chưa cập nhật"}</td>
                           <td>
-                            <span className={item.available === null ? "im-unknown" : "im-quantity"}>
+                            <span
+                              className={
+                                item.available === null
+                                  ? "im-unknown"
+                                  : "im-quantity"
+                              }
+                            >
                               {amount(item.available, item.component.unit)}
                             </span>
                           </td>
@@ -984,42 +1248,70 @@ export default function ManageWorkspace({ initialZone }: { initialZone: string }
                             <div className="im-row-actions">
                               {item.active ? (
                                 <>
-                                  <button type="button" className="im-icon"
+                                  <button
+                                    type="button"
+                                    className="im-icon"
                                     title="Nhập thêm số lượng"
                                     aria-label={`Nhập thêm ${item.component.name}`}
-                                    disabled={item.available === null || actionsDisabled}
-                                    onClick={() => setModal({ kind: "receive", item })}>
+                                    disabled={
+                                      item.available === null || actionsDisabled
+                                    }
+                                    onClick={() =>
+                                      setModal({ kind: "receive", item })
+                                    }
+                                  >
                                     <PackagePlus size={19} />
                                   </button>
-                                  <button type="button" className="im-icon"
+                                  <button
+                                    type="button"
+                                    className="im-icon"
                                     title="Chỉnh sửa tồn kho"
                                     aria-label={`Sửa tồn kho ${item.component.name}`}
                                     disabled={actionsDisabled}
-                                    onClick={() => setModal({ kind: "stock", item })}>
+                                    onClick={() =>
+                                      setModal({ kind: "stock", item })
+                                    }
+                                  >
                                     <MapPin size={18} />
                                   </button>
-                                  <button type="button" className="im-icon"
+                                  <button
+                                    type="button"
+                                    className="im-icon"
                                     title="Chỉnh sửa thông tin linh kiện"
                                     aria-label={`Sửa linh kiện ${item.component.name}`}
                                     disabled={actionsDisabled}
-                                    onClick={() => setModal({ kind: "component", item })}>
+                                    onClick={() =>
+                                      setModal({ kind: "component", item })
+                                    }
+                                  >
                                     <Pencil size={17} />
                                   </button>
-                                  <button type="button" className="im-icon im-archive-action"
-                                    title={item.available === 0
-                                      ? "Lưu trữ linh kiện"
-                                      : item.available === null
-                                        ? "Cần kiểm kê trước khi lưu trữ"
-                                        : "Tồn kho phải bằng 0"}
+                                  <button
+                                    type="button"
+                                    className="im-icon im-archive-action"
+                                    title={
+                                      item.available === 0
+                                        ? "Lưu trữ linh kiện"
+                                        : item.available === null
+                                          ? "Cần kiểm kê trước khi lưu trữ"
+                                          : "Tồn kho phải bằng 0"
+                                    }
                                     aria-label={`Lưu trữ ${item.component.name}`}
-                                    disabled={actionsDisabled || item.available !== 0}
-                                    onClick={() => setArchiveItem(item)}>
+                                    disabled={
+                                      actionsDisabled || item.available !== 0
+                                    }
+                                    onClick={() => setArchiveItem(item)}
+                                  >
                                     <Archive size={18} />
                                   </button>
                                 </>
                               ) : (
-                                <button type="button" className="im-button"
-                                  disabled={actionsDisabled} onClick={() => setArchiveItem(item)}>
+                                <button
+                                  type="button"
+                                  className="im-button"
+                                  disabled={actionsDisabled}
+                                  onClick={() => setArchiveItem(item)}
+                                >
                                   <ArchiveRestore size={17} />
                                   Khôi phục
                                 </button>
@@ -1031,9 +1323,15 @@ export default function ManageWorkspace({ initialZone }: { initialZone: string }
                     </tbody>
                   </table>
                 </div>
-                <Pagination page={listing?.page ?? page} limit={listing?.limit ?? limit}
-                  total={listing?.total ?? 0} count={items.length} busy={actionsDisabled}
-                  changePage={changePage} onSize={changeSize} />
+                <Pagination
+                  page={listing?.page ?? page}
+                  limit={listing?.limit ?? limit}
+                  total={listing?.total ?? 0}
+                  count={items.length}
+                  busy={actionsDisabled}
+                  changePage={changePage}
+                  onSize={changeSize}
+                />
               </>
             )}
           </div>
@@ -1041,35 +1339,60 @@ export default function ManageWorkspace({ initialZone }: { initialZone: string }
         <div className="im-legend">
           {inventoryState === "active" ? (
             <>
-              <span><PackagePlus size={16} /> Nhập thêm</span>
-              <span><MapPin size={16} /> Sửa tồn kho</span>
-              <span><Pencil size={16} /> Sửa thông tin chung</span>
-              <span><Archive size={16} /> Lưu trữ</span>
+              <span>
+                <PackagePlus size={16} /> Nhập thêm
+              </span>
+              <span>
+                <MapPin size={16} /> Sửa tồn kho
+              </span>
+              <span>
+                <Pencil size={16} /> Sửa thông tin chung
+              </span>
+              <span>
+                <Archive size={16} /> Lưu trữ
+              </span>
             </>
           ) : (
-            <span><ArchiveRestore size={16} /> Khôi phục linh kiện</span>
+            <span>
+              <ArchiveRestore size={16} /> Khôi phục linh kiện
+            </span>
           )}
         </div>
       </main>
       {archiveItem && (
-        <ArchiveDialog item={archiveItem} onClose={() => setArchiveItem(null)}
+        <ArchiveDialog
+          item={archiveItem}
+          onClose={() => setArchiveItem(null)}
           onComplete={(message) => {
             setArchiveItem(null);
             setPage(1);
             complete(message);
-          }} />
+          }}
+        />
       )}
       {modal && (
         <Dialog title={titles[modal.kind]} onClose={() => setModal(null)}>
           {modal.kind === "create" ? (
-            <CreateForm options={options} initialZone={zone}
-              onClose={() => setModal(null)} onComplete={completeCreate} />
+            <CreateForm
+              options={options}
+              initialZone={zone}
+              onClose={() => setModal(null)}
+              onComplete={completeCreate}
+            />
           ) : modal.kind === "receive" ? (
-            <ReceiveForm item={modal.item}
-              onClose={() => setModal(null)} onComplete={complete} />
+            <ReceiveForm
+              item={modal.item}
+              onClose={() => setModal(null)}
+              onComplete={complete}
+            />
           ) : (
-            <EditForm item={modal.item} kind={modal.kind} options={options}
-              onClose={() => setModal(null)} onComplete={complete} />
+            <EditForm
+              item={modal.item}
+              kind={modal.kind}
+              options={options}
+              onClose={() => setModal(null)}
+              onComplete={complete}
+            />
           )}
         </Dialog>
       )}

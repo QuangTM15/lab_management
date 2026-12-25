@@ -1,4 +1,5 @@
 "use client";
+import { useSearchParams } from "next/navigation";
 import { useState } from "react";
 import { Data } from "./shared";
 import { type Account, type Role, date, roles, call, message } from "./api";
@@ -215,13 +216,18 @@ function Manage({
   );
 }
 export function AdminPanel({ user }: { user: Account }) {
+  const state = useSearchParams().get("state") ?? "";
+  const initial = Object.hasOwn(states, state) ? state : "";
+  return <DirectoryPanel key={initial} initial={initial} user={user} />;
+}
+function DirectoryPanel({ user, initial }: { user: Account; initial: string }) {
   const [now] = useState(Date.now);
   const [q, setQ] = useState("");
-  const [state, setState] = useState("");
+  const [state, setState] = useState(initial);
   const [selected, setSelected] = useState<User | null>(null);
   return (
     <section>
-      <h2>Quản lý thành viên</h2>
+      <h1>Quản lý tài khoản</h1>
       <Data<Directory> path="admin">
         {({ users, zones }) => {
           const rows = users.filter(
@@ -253,7 +259,7 @@ export function AdminPanel({ user }: { user: Account }) {
                   </button>
                 ))}
               </div>
-              <div className="pairs">
+              <div className="admin-search">
                 <input
                   aria-label="Tìm tài khoản"
                   type="search"
@@ -261,24 +267,65 @@ export function AdminPanel({ user }: { user: Account }) {
                   value={q}
                   onChange={(e) => setQ(e.target.value)}
                 />
-                <select
-                  aria-label="Trạng thái"
-                  value={state}
-                  onChange={(e) => setState(e.target.value)}
-                >
-                  <option value="">Tất cả trạng thái</option>
-                  {Object.entries(states).map(([k, v]) => (
-                    <option key={k} value={k}>
-                      {v}
-                    </option>
-                  ))}
-                </select>
               </div>
               {!rows.length && <p>Không có tài khoản phù hợp.</p>}
-              <div className="admin-table-wrap"><table className="admin-table"><thead><tr><th>Thành viên</th><th>Vai trò</th><th>Trạng thái</th><th>Thao tác</th></tr></thead><tbody>
-              {rows.map(u => <tr key={u.id}><td><strong>{u.name}{user.id === u.id ? " (Bạn)" : ""}</strong><p>{u.email}</p></td><td>{roles[u.role]}</td><td><span className="state-pill" data-state={u.state}>{states[u.state]}</span>{u.lockedUntil && Date.parse(u.lockedUntil) > now && <p>Tạm khóa</p>}</td><td><button className="btn" onClick={() => setSelected(u)}>Quản lý</button></td></tr>)}
-              </tbody></table></div>
-              <p className="admin-count">Hiển thị {rows.length} / {users.length} tài khoản</p>
+              <div className="admin-table-wrap">
+                <table className="admin-table">
+                  <thead>
+                    <tr>
+                      <th>Thành viên</th>
+                      <th>Vai trò</th>
+                      <th>Trạng thái</th>
+                      <th>Thao tác</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {rows.map((u) => (
+                      <tr key={u.id}>
+                        <td>
+                          <div className="person">
+                            <b className="monogram">
+                              {u.name
+                                .trim()
+                                .split(/\s+/)
+                                .slice(-2)
+                                .map((w) => w[0])
+                                .join("")}
+                            </b>
+                            <div>
+                              <strong>
+                                {u.name}
+                                {user.id === u.id ? " (Bạn)" : ""}
+                              </strong>
+                              <p>{u.email}</p>
+                            </div>
+                          </div>
+                        </td>
+                        <td>{roles[u.role]}</td>
+                        <td>
+                          <span className="state-pill" data-state={u.state}>
+                            {states[u.state]}
+                          </span>
+                          {u.lockedUntil && Date.parse(u.lockedUntil) > now && (
+                            <p>Tạm khóa</p>
+                          )}
+                        </td>
+                        <td>
+                          <button
+                            className="btn"
+                            onClick={() => setSelected(u)}
+                          >
+                            Quản lý
+                          </button>
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+              <p className="admin-count">
+                Hiển thị {rows.length} / {users.length} tài khoản
+              </p>
               {selected && (
                 <Manage
                   u={selected}
