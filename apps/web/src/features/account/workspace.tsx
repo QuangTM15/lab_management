@@ -1,15 +1,8 @@
 "use client";
 import Link from "next/link";
 import { useState } from "react";
-import {
-  Bot,
-  Cpu,
-  Orbit,
-  Code,
-  Settings,
-  Sparkles,
-} from "lucide-react";
-import { ModuleNav } from "@/components/layout/module-nav";
+import { Bot, Cpu, Orbit, Code, Settings, Sparkles } from "lucide-react";
+
 import { useIdentity } from "./session";
 import { type Account, type Person, call, message, roles } from "./api";
 import { Password, payload } from "./forms";
@@ -37,7 +30,7 @@ function Profile({ user: u }: { user: Account }) {
   return (
     <>
       <section>
-        <h2>Hồ sơ cá nhân</h2>
+        <h1>Hồ sơ cá nhân</h1>
         <div className="identity-line">
           <Avatar user={{ ...u, avatar: icon }} />
           <div>
@@ -172,7 +165,7 @@ function Members() {
   const [major, setMajor] = useState("");
   return (
     <section>
-      <h2>Danh bạ thành viên</h2>
+      <h1>Danh bạ thành viên</h1>
       <input
         type="search"
         aria-label="Tìm thành viên"
@@ -182,15 +175,61 @@ function Members() {
       />
       <Data<Person[]> path="members">
         {(people) => {
-          const rows = people.filter((p) => (!major || p.major === major) && [p.name, p.major, p.skills].join(" ").toLowerCase().includes(q.toLowerCase()));
-          return <>
-            <div className="directory-filter"><select aria-label="Chuyên ngành" value={major} onChange={(e) => setMajor(e.target.value)}><option value="">Tất cả chuyên ngành</option>{Array.from(new Set(people.map(p => p.major).filter(Boolean))).map(m => <option key={m} value={m!}>{m}</option>)}</select><p>{rows.length} thành viên</p></div>
-            <div className="member-grid">{rows.map(p => <article className="member-card" key={p.id}>
-              <Avatar user={p} /><strong>{p.name}</strong><small>{roles[p.role]}</small><p>{[p.major,p.cohort].filter(Boolean).join(" · ")}</p>
-              {p.skills && <p>{p.skills}</p>}
-              <details><summary>Xem hồ sơ</summary><p>{p.bio}</p>{p.interests && <p>{p.interests}</p>}{p.website && <a href={p.website} target="_blank" rel="noopener noreferrer">Trang cá nhân</a>}</details>
-            </article>)}</div>{!rows.length && <p>Không tìm thấy thành viên.</p>}
-          </>;
+          const rows = people.filter(
+            (p) =>
+              (!major || p.major === major) &&
+              [p.name, p.major, p.skills]
+                .join(" ")
+                .toLowerCase()
+                .includes(q.toLowerCase()),
+          );
+          return (
+            <>
+              <div className="directory-filter">
+                <select
+                  aria-label="Chuyên ngành"
+                  value={major}
+                  onChange={(e) => setMajor(e.target.value)}
+                >
+                  <option value="">Tất cả chuyên ngành</option>
+                  {Array.from(
+                    new Set(people.map((p) => p.major).filter(Boolean)),
+                  ).map((m) => (
+                    <option key={m} value={m!}>
+                      {m}
+                    </option>
+                  ))}
+                </select>
+                <p>{rows.length} thành viên</p>
+              </div>
+              <div className="member-grid">
+                {rows.map((p) => (
+                  <article className="member-card" key={p.id}>
+                    <Avatar user={p} />
+                    <strong>{p.name}</strong>
+                    <small>{roles[p.role]}</small>
+                    <p>{[p.major, p.cohort].filter(Boolean).join(" · ")}</p>
+                    {p.skills && <p>{p.skills}</p>}
+                    <details>
+                      <summary>Xem hồ sơ</summary>
+                      <p>{p.bio}</p>
+                      {p.interests && <p>{p.interests}</p>}
+                      {p.website && (
+                        <a
+                          href={p.website}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                        >
+                          Trang cá nhân
+                        </a>
+                      )}
+                    </details>
+                  </article>
+                ))}
+              </div>
+              {!rows.length && <p>Không tìm thấy thành viên.</p>}
+            </>
+          );
         }}
       </Data>
     </section>
@@ -229,7 +268,6 @@ export function Workspace({ screen }: { screen: string }) {
   const admin = user.role === "ADMIN";
   return (
     <main className={`frame workspace account workspace-${screen}`}>
-      {(screen === "members" || screen === "admin") && <ModuleNav module="members" />}
       <div className="panels">
         {screen === "profile" ? (
           <Profile user={user} />

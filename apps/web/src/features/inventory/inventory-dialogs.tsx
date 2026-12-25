@@ -1,5 +1,13 @@
 import { useEffect, useRef, useState, type ReactNode } from "react";
-import { Bookmark, Box, ChevronDown, MapPin, Search, SlidersHorizontal, X } from "lucide-react";
+import {
+  Bookmark,
+  Box,
+  ChevronDown,
+  MapPin,
+  Search,
+  SlidersHorizontal,
+  X,
+} from "lucide-react";
 import {
   bin,
   counted,
@@ -33,7 +41,10 @@ export function Dialog({
     <dialog
       ref={dialog}
       aria-label={title}
-      onCancel={onClose}
+      onCancel={(e) => {
+        e.preventDefault();
+        onClose();
+      }}
       onClick={(e) => {
         if (e.target === dialog.current) onClose();
       }}
@@ -41,7 +52,12 @@ export function Dialog({
       <section>
         <div className="modal-heading">
           <h2>{title}</h2>
-          <button type="button" aria-label="Đóng" className="icon" onClick={onClose}>
+          <button
+            type="button"
+            aria-label="Đóng"
+            className="icon"
+            onClick={onClose}
+          >
             <X />
           </button>
         </div>
@@ -61,12 +77,19 @@ export function FilterForm({
   apply: (value: Filters) => void;
 }) {
   const [draft, setDraft] = useState(filters);
-  function choice(key: keyof Filters, label: string, values: Record<string, string>) {
+  function choice(
+    key: keyof Filters,
+    label: string,
+    values: Record<string, string>,
+  ) {
     return (
       <label>
         {label}
         <span className="select-wrap">
-          <select value={draft[key]} onChange={(e) => setDraft({ ...draft, [key]: e.target.value })}>
+          <select
+            value={draft[key]}
+            onChange={(e) => setDraft({ ...draft, [key]: e.target.value })}
+          >
             {key !== "sort" && <option value="">Tất cả</option>}
             {Object.entries(values).map(([value, name]) => (
               <option key={value} value={value}>
@@ -79,7 +102,8 @@ export function FilterForm({
       </label>
     );
   }
-  const list = (values: string[]) => Object.fromEntries(values.map((v) => [v, v]));
+  const list = (values: string[]) =>
+    Object.fromEntries(values.map((v) => [v, v]));
   return (
     <form
       className="filters"
@@ -102,7 +126,15 @@ export function FilterForm({
   );
 }
 
-export function Detail({ item, saved, onSave }: { item: Part; saved: boolean; onSave: () => void }) {
+export function Detail({
+  item,
+  saved,
+  onSave,
+}: {
+  item: Part;
+  saved: boolean;
+  onSave: () => void;
+}) {
   const free = item.zone === "A";
   const state = status(item);
   return (
@@ -135,7 +167,11 @@ export function Detail({ item, saved, onSave }: { item: Part; saved: boolean; on
       <dl>
         <div>
           <dt>{free ? "Tồn tham khảo" : "Số lượng sẵn có"}</dt>
-          <dd>{item.available === null ? "Chưa kiểm kê" : `${item.available} ${item.unit}`}</dd>
+          <dd>
+            {item.available === null
+              ? "Chưa kiểm kê"
+              : `${item.available} ${item.unit}`}
+          </dd>
         </div>
         <div>
           <dt>Kiểm kê gần nhất</dt>
@@ -159,7 +195,11 @@ export function Detail({ item, saved, onSave }: { item: Part; saved: boolean; on
         )}
       </dl>
       {item.description && <p className="description">{item.description}</p>}
-      <button type="button" className={`btn wide ${saved ? "" : "strong"}`} onClick={onSave}>
+      <button
+        type="button"
+        className={`btn wide ${saved ? "" : "strong"}`}
+        onClick={onSave}
+      >
         <Bookmark size={18} fill={saved ? "currentColor" : "none"} />
         {saved ? "Bỏ lưu" : "Lưu linh kiện"}
       </button>
@@ -173,28 +213,31 @@ export function Help() {
       <div>
         <Search />
         <p>
-          <b>Tìm theo tên hoặc thông số</b>Gõ từ hai ký tự, ví dụ “esp”, “cam bien” hoặc “10k”. Nhấn / để tìm
-          nhanh, dùng ↑ ↓ để chọn và Enter để mở.
+          <b>Tìm theo tên hoặc thông số</b>Gõ từ hai ký tự, ví dụ “esp”, “cam
+          bien” hoặc “10k”. Nhấn / để tìm nhanh, dùng ↑ ↓ để chọn và Enter để
+          mở.
         </p>
       </div>
       <div>
         <SlidersHorizontal />
         <p>
-          <b>Chọn khu và lọc kết quả</b>Lọc theo nhóm, tình trạng hoặc số lượng khả dụng. Mỗi dòng là một loại
-          linh kiện tại một khu.
+          <b>Chọn khu và lọc kết quả</b>Lọc theo nhóm, tình trạng hoặc số lượng
+          khả dụng. Mỗi dòng là một loại linh kiện tại một khu.
         </p>
       </div>
       <div>
         <Box />
         <p>
-          <b>Kiểm tra nơi cất</b>Nhấn vào linh kiện để xem vị trí cụ thể. Khu A cập nhật theo đợt kiểm kê.
-          “Chưa kiểm kê” nghĩa là chưa xác nhận số lượng thực tế.
+          <b>Kiểm tra nơi cất</b>Nhấn vào linh kiện để xem vị trí cụ thể. Khu A
+          cập nhật theo đợt kiểm kê. “Chưa kiểm kê” nghĩa là chưa xác nhận số
+          lượng thực tế.
         </p>
       </div>
       <div>
         <Bookmark />
         <p>
-          <b>Lưu để tìm lại</b>Dấu trang ghi nhớ linh kiện tại đúng khu trên trình duyệt này.
+          <b>Lưu để tìm lại</b>Dấu trang ghi nhớ linh kiện tại đúng khu trên
+          trình duyệt này.
         </p>
       </div>
     </div>
