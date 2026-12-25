@@ -28,8 +28,8 @@ const orders = {
   location: sql`zone, location, id`,
 };
 const availability = {
-  ready: sql`i.available > 0`,
-  empty: sql`i.available = 0`,
+  ready: sql`i.available - i.reserved > 0`,
+  empty: sql`i.available - i.reserved = 0`,
   unknown: sql`i.available IS NULL`,
 };
 
@@ -141,7 +141,7 @@ export class InventoryService {
       WITH matches AS (
         SELECT i.id, c.id AS "componentId", c.name, c.model, c.unit, c.description,
           c.specs, c.image_path AS art, g.name AS category, z.code AS zone, z.name AS "zoneName",
-          i.location, i.available, i.condition, i.last_counted_at AS "countedAt", ${rank} AS rank
+          i.location, (i.available - i.reserved) AS available, i.available AS "physicalAvailable", i.reserved, i.condition, i.last_counted_at AS "countedAt", ${rank} AS rank
         FROM inventory i
         JOIN components c ON i.component_id = c.id
         JOIN zones z ON i.zone_id = z.id

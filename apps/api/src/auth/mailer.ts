@@ -135,6 +135,12 @@ export class Mailer implements OnModuleDestroy {
       return false;
     }
   }
+  async sendBorrow(email: string, subject: string, text: string) {
+    try {
+      const result = await this.connection().sendMail({from:this.settings().from,to:email,subject,text,disableFileAccess:true,disableUrlAccess:true});
+      return Boolean(result.accepted?.length);
+    } catch { return false; }
+  }
   onModuleDestroy() {
     this.transport?.close();
   }

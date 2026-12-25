@@ -34,6 +34,7 @@ const modules: Record<"inventory" | "members", Item[]> = {
     },
     {
       label: "Mượn trả",
+      href: "/inventory/borrow",
     },
     {
       label: "Quản lý kho",

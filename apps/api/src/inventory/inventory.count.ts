@@ -82,6 +82,7 @@ export class InventoryCountService {
           );
         }
 
+        if (item.actualAvailable < current.reserved) throw new ConflictException("Không thể kiểm kê thấp hơn số lượng đã giữ.");
         const changed = current.available !== null && current.available !== item.actualAvailable;
 
         if (changed && !item.note && !data.note) {

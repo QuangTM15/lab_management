@@ -4,6 +4,7 @@ import { ModuleNav } from "@/components/layout/module-nav";
 
 import Pagination from "@/components/ui/pagination";
 import { useRequest } from "@/hooks/use-request";
+import { useRouter } from "next/navigation";
 import Link from "next/link";
 import { useEffect, useRef, useState, type KeyboardEvent } from "react";
 import {
@@ -48,7 +49,12 @@ export default function InventoryBrowser({
   initialZone: string;
   favorites: boolean;
 }) {
-  const key="airl.catalog.bookmarks.2."+useIdentity()?.id;
+  const identity=useIdentity();
+  const key="airl.catalog.bookmarks.2."+identity?.id;
+  const router = useRouter();
+  const [borrowCart,setBorrowCart]=useState<{part:Part;quantity:number}[]>([]);
+  function addBorrow(part:Part){setBorrowCart(rows=>{const row=rows.find(r=>r.part.id===part.id);return row?rows.map(r=>r.part.id===part.id?{...r,quantity:Math.min(r.quantity+1,part.available??0)}:r):[...rows,{part,quantity:1}];});}
+  function checkout(){if(!identity?.id)return;try{sessionStorage.setItem("lab.borrow."+identity.id,JSON.stringify(borrowCart));router.push("/inventory/borrow?cart=1");}catch{setMessage("Không thể lưu giỏ mượn trên trình duyệt.");}}
   const [query, setQuery] = useState("");
   const [zone, setZone] = useState(initialZone);
   const [filters, setFilters] = useState<Filters>(initial);
@@ -283,6 +289,7 @@ export default function InventoryBrowser({
           </div>
         </section>
 
+        <div className="bw-catalog-actions"><button disabled={!borrowCart.length} onClick={checkout}>Giỏ mượn ({borrowCart.reduce((n,r)=>n+r.quantity,0)}) · Đăng ký</button>{borrowCart.length>0&&<button onClick={()=>setBorrowCart([])}>Xóa giỏ</button>}</div>
         <div className="toolbar" ref={results}>
           <div className="zones" aria-label="Chọn khu" role="group">
             <button
@@ -455,6 +462,7 @@ export default function InventoryBrowser({
                       >
                         <Bookmark fill={active ? "currentColor" : "none"} />
                       </button>
+                      <div className="bw-catalog-actions"><button disabled={!item.available||(borrowCart.find(r=>r.part.id===item.id)?.quantity??0)>=item.available} onClick={()=>addBorrow(item)}>+ Mượn {borrowCart.find(r=>r.part.id===item.id)?.quantity||""}</button></div>
                     </article>
                   );
                 })}

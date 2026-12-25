@@ -12,7 +12,6 @@ import { writeInventoryAudit } from "./inventory.audit";
 
 import {
   recheck,
-  audit,
   type Signed,
   type Tx,
 } from "../auth/policy";
@@ -63,29 +62,6 @@ async function checkCategory(
     );
   }
 }
-
-async function writeHistory(
-  tx: Tx,
-  actor: string,
-  target: string,
-  event: string,
-  before: unknown,
-  after: unknown,
-  note?: string | null,
-) {
-  return audit(
-    tx,
-    actor,
-    target,
-    JSON.stringify({
-      event,
-      before,
-      after,
-      note: note ?? null,
-    }),
-  );
-}
-
 @Injectable()
 export class InventoryManageService {
   constructor(

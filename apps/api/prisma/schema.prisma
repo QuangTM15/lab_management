@@ -9,6 +9,7 @@ datasource db {
 }
 
 model Zone {
+  borrowRequests BorrowRequest[]
   managers ManagerZone[]
   id       String        @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
   code     String        @unique @db.VarChar(10)
@@ -48,6 +49,8 @@ model Component {
 }
 
 model Inventory {
+  reserved Int @default(0)
+  borrowItems BorrowItem[]
   id             String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
   componentId    String    @map("component_id") @db.Uuid
   component      Component @relation(fields: [componentId], references: [id], onDelete: Restrict)
@@ -88,6 +91,9 @@ enum AccountState {
 }
 
 model User {
+  borrowRequests BorrowRequest[] @relation("BorrowRequester")
+  borrowApprovals BorrowRequest[] @relation("BorrowApprover")
+  borrowEvents BorrowEvent[]
   id           String        @id @default(uuid()) @db.Uuid
   username     String        @unique
   email        String        @unique
@@ -164,6 +170,88 @@ model SecurityEvent {
   @@index([ip, at])
   @@index([userId, at])
   @@map("security_events")
+}
+
+enum BorrowStatus {
+ PENDING
+ APPROVED
+ BORROWED
+ PARTIALLY_RETURNED
+ COMPLETED
+ REJECTED
+ CANCELLED
+ ISSUE
+}
+model BorrowRequest {
+ id String @id @default(uuid()) @db.Uuid
+ code String @unique
+ batchId String @db.Uuid
+ requesterId String @db.Uuid
+ requester User @relation("BorrowRequester", fields:[requesterId], references:[id], onDelete:Restrict)
+ approverId String? @db.Uuid
+ approver User? @relation("BorrowApprover", fields:[approverId], references:[id], onDelete:Restrict)
+ zoneId String @db.Uuid
+ zone Zone @relation(fields:[zoneId], references:[id], onDelete:Restrict)
+ purpose String
+ status BorrowStatus @default(PENDING)
+ dueDate DateTime @db.Date
+ createdAt DateTime @default(now()) @db.Timestamptz(3)
+ updatedAt DateTime @default(now()) @updatedAt @db.Timestamptz(3)
+ approvedAt DateTime? @db.Timestamptz(3)
+ handedAt DateTime? @db.Timestamptz(3)
+ completedAt DateTime? @db.Timestamptz(3)
+ rejectionReason String?
+ items BorrowItem[]
+ events BorrowEvent[]
+ reminders BorrowReminder[]
+ @@index([requesterId,createdAt])
+ @@index([zoneId,status])
+ @@index([status,dueDate])
+ @@index([batchId])
+ @@map("borrow_requests")
+}
+model BorrowItem {
+ id String @id @default(uuid()) @db.Uuid
+ requestId String @db.Uuid
+ request BorrowRequest @relation(fields:[requestId],references:[id],onDelete:Restrict)
+ inventoryId String @db.Uuid
+ inventory Inventory @relation(fields:[inventoryId],references:[id],onDelete:Restrict)
+ name String
+ unit String
+ quantity Int
+ returned Int @default(0)
+ damaged Int @default(0)
+ lost Int @default(0)
+ @@unique([requestId,inventoryId])
+ @@index([inventoryId])
+ @@map("borrow_items")
+}
+model BorrowEvent {
+ id String @id @default(uuid()) @db.Uuid
+ requestId String @db.Uuid
+ request BorrowRequest @relation(fields:[requestId],references:[id],onDelete:Restrict)
+ actorId String @db.Uuid
+ actor User @relation(fields:[actorId],references:[id],onDelete:Restrict)
+ operationId String @unique @db.Uuid
+ action String
+ note String?
+ details Json?
+ createdAt DateTime @default(now()) @db.Timestamptz(3)
+ @@index([requestId,createdAt])
+ @@map("borrow_events")
+}
+model BorrowReminder {
+ id String @id @default(uuid()) @db.Uuid
+ requestId String @db.Uuid
+ request BorrowRequest @relation(fields:[requestId],references:[id],onDelete:Restrict)
+ dueDate DateTime @db.Date
+ offset Int
+ attempts Int @default(0)
+ sentAt DateTime? @db.Timestamptz(3)
+ lastError String?
+ createdAt DateTime @default(now()) @db.Timestamptz(3)
+ @@unique([requestId,dueDate,offset])
+ @@map("borrow_reminders")
 }
 
 model AuditLog {

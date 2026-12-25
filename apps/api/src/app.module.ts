@@ -1,3 +1,4 @@
+import { BorrowModule } from "./borrow/borrow.module";
 import { Limits } from "./auth/limits";
 import { Module } from "@nestjs/common";
 import { APP_GUARD } from "@nestjs/core";
@@ -9,7 +10,7 @@ import { AuthController } from "./auth/auth.controller";
 import { AccountsController } from "./auth/accounts.controller";
 import { Mailer } from "./auth/mailer";
 @Module({
-  imports: [HealthModule, InventoryModule, DatabaseModule],
+  imports: [HealthModule, InventoryModule, DatabaseModule, BorrowModule],
   controllers: [AuthController, AccountsController],
   providers: [Limits, Mailer, { provide: APP_GUARD, useClass: AccessGuard }],
 })

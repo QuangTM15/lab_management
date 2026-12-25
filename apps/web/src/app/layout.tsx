@@ -6,6 +6,7 @@ import "./globals.css";
 import "./portal.css";
 import "./account.css";
 import "./inventory-manage.css";
+import "./borrow.css";
 import Header from "@/components/layout/header";
 export const metadata: Metadata = {
   title: "AI Robotics Lab",

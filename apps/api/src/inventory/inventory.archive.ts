@@ -74,6 +74,7 @@ export class InventoryArchiveService {
           : "Tồn kho phải bằng 0 để thực hiện thao tác này.");
       }
 
+      if (!active && await tx.borrowItem.count({where:{inventoryId:inventory.id,request:{status:{in:["PENDING","APPROVED","BORROWED","PARTIALLY_RETURNED"]}}}})) throw new ConflictException("Linh kiện còn phiếu mượn hoạt động.");
       const updated = await tx.inventory.update({
         where: { id: inventory.id },
         data: {
