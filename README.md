@@ -54,3 +54,28 @@ Test tài khoản chỉ tạo một database tạm riêng trên PostgreSQL local
 - `apps/web` — Next.js, React và TypeScript.
 - `apps/api` — NestJS, Prisma và PostgreSQL.
 - `tests/accounts.test.mjs` — test luồng tài khoản qua HTTP và database thật, cô lập dữ liệu test.
+
+## Module 5 — Dữ liệu và báo cáo
+
+Áp dụng migration mới bằng `npm run accounts:setup` (không chạy seed lại trên kho đang sử dụng).
+Menu **Kho linh kiện → Dữ liệu & báo cáo**:
+
+- Admin và Manager: nhập file `.xlsx` theo mẫu Lab (tối đa 2 MB, 1.000 dòng thực tế mỗi khu). Chọn khu được phân công; kiểm tra và chỉnh các dòng rồi xác nhận. Các tab có tiêu đề tại hàng 4. Không nhập tab tổng quan hoặc nhật ký; bỏ qua dòng ghi [Ví dụ]. Không nhập công thức ở cột dữ liệu nghiệp vụ; công thức sẵn có ở cột ghi chú chỉ lấy kết quả văn bản đã lưu (không chạy công thức).
+- Nhập kho là **bổ sung**, không ghi đè số lượng hoặc thông tin của linh kiện hiện có. Số lượng trống là chưa kiểm kê; với tồn kho chưa kiểm kê cần kiểm kê trước khi cộng thêm. Bản ghi đã lưu trữ có thể được khôi phục và nhập thêm trong cùng thao tác. Nội dung tab đã được nhập thành công không thể nhập lại vào cùng khu, kể cả những dòng đã bỏ qua; tạo một file chỉ chứa các dòng bổ sung còn lại khi cần.
+- Admin: xuất Excel kho hiện hành và báo cáo hoạt động theo khoảng ngày, loại hoạt động. Báo cáo không xuất mật khẩu, token hay dữ liệu phiên. File xuất không phải file sao lưu database; nhập lại file xuất là thao tác cộng kho.
+- Admin: cấu hình một Google Sheet đích và chủ động bấm **Đồng bộ ngay**. Dữ liệu web thay thế vùng dữ liệu từ hàng 5 ở 5 tab kho và tab nhật ký, không chỉnh tab tổng quan, tiêu đề hay định dạng. Không tải thay đổi từ Google Sheets về web. Thay đổi kho phát sinh sau khi chụp dữ liệu sẽ được đưa vào lần đồng bộ sau.
+
+### Kết nối Google Sheets
+
+1. Tạo Google Cloud project, bật Google Sheets API; tạo service account và lấy khóa JSON (nếu chính sách tổ chức cho phép).
+2. Đặt file tại `apps/api/secrets/service-account.json` (đã nằm trong gitignore). Trong **apps/api/.env** thêm đường dẫn tuyệt đối, ví dụ:
+
+   ```dotenv
+   GOOGLE_SERVICE_ACCOUNT_FILE=D:/lab_management/apps/api/secrets/service-account.json
+   ```
+
+3. Mở bản sao Google Sheets thử nghiệm. Nếu đang mở dưới định dạng Excel, chọn **File → Save as Google Sheets** để tạo bảng tính gốc; dùng đường dẫn mới. Chia sẻ riêng bảng cho email service account ở quyền Editor; không chia sẻ công khai vì có tên người mượn/duyệt. Giữ nguyên các tên tab và tiêu đề hàng 4 theo mẫu.
+4. Khởi động lại API. Đăng nhập Admin, mở Google Sheets trong trang Dữ liệu & báo cáo, dán link, kiểm tra và lưu. Chỉ khi bấm xác nhận đồng bộ mới ghi dữ liệu.
+5. Không đưa file JSON, private key hoặc file .env thật lên GitHub. Khi chưa có service account, nhập Excel và xuất báo cáo vẫn hoạt động bình thường.
+
+Kiểm tra code: `npm run lint`, `npm run typecheck`, `npm run build`. Kiểm tra riêng đọc/ghi Excel: `npm run test:data`.

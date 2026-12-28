@@ -8,6 +8,7 @@ import {
   ChevronRight,
   ClipboardList,
   Clock3,
+  FileSpreadsheet,
   PackageOpen,
   Package,
   PackageCheck,
@@ -223,6 +224,7 @@ export function Dashboard() {
     routes.push(
       ["/inventory/manage", "Quản lý kho", Package],
       [queue, "Quản lý phiếu", ClipboardList],
+      ["/inventory/data", "Dữ liệu & báo cáo", FileSpreadsheet],
     );
   else routes.push([loans, "Phiếu của tôi", ClipboardList]);
   routes.push(

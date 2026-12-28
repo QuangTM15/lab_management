@@ -109,6 +109,7 @@ function Navigation({
           ? [
               ["Quản lý kho", "/inventory/manage"],
               ["Kiểm kê", "/inventory/count"],
+              ["Dữ liệu & báo cáo", "/inventory/data"],
             ]
           : []),
       ],

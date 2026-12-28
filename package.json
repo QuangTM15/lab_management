@@ -26,12 +26,20 @@
     "accounts:setup": "node apps/api/scripts/prepare-local.mjs && docker compose up -d --wait db && npm run db:migrate --workspace=@lab-management/api",
     "admin:create": "npm run build --workspace=@lab-management/api && node apps/api/dist/admin.js",
     "mail:check": "npm run build --workspace=@lab-management/api && node apps/api/dist/mail-check.js",
-    "test:accounts": "npm run build --workspace=@lab-management/api && node --test tests/accounts.test.mjs"
+    "test:accounts": "npm run build --workspace=@lab-management/api && node --test tests/accounts.test.mjs",
+    "test:data": "npm run build --workspace=@lab-management/api && node --test tests/data.test.mjs"
   },
   "overrides": {
     "picomatch@4.0.2": "4.0.4",
     "@prisma/config@7.10.1": {
       "effect": "3.22.6"
+    },
+    "exceljs": {
+      "unzipper": "0.12.5",
+      "uuid": "11.1.1"
+    },
+    "prisma@7.10.1": {
+      "mysql2": "3.27.0"
     }
   },
   "devDependencies": {
