@@ -5,6 +5,7 @@ import { useSearchParams, useRouter } from "next/navigation";
 import { ArrowRight, Eye, EyeOff, ShieldCheck } from "lucide-react";
 import { call, message } from "./api";
 import { titles } from "./titles";
+import { majors, majorLabel } from "./member-fields";
 type Screen = keyof typeof titles;
 export function Password({
   name,
@@ -75,6 +76,7 @@ export function payload(e: FormEvent<HTMLFormElement>) {
 }
 export function AuthForm({ screen }: { screen: Screen }) {
   const [busy, setBusy] = useState(false);
+  const [memberType, setMemberType] = useState("");
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
   const params = useSearchParams();
@@ -185,6 +187,15 @@ export function AuthForm({ screen }: { screen: Screen }) {
                 </label>
               )}
               {register && (
+                <label>Đối tượng *
+                  <select name="memberType" required value={memberType} onChange={e => setMemberType(e.target.value)}>
+                    <option value="">Chọn đối tượng</option>
+                    <option value="STUDENT">Sinh viên</option>
+                    <option value="TEACHER">Giảng viên</option>
+                  </select>
+                </label>
+              )}
+              {register && memberType && (
                 <div className="pairs">
                   <label>
                     Họ tên *
@@ -208,7 +219,7 @@ export function AuthForm({ screen }: { screen: Screen }) {
                     />
                   </label>
                   <label>
-                    Mã sinh viên / cán bộ *
+                    {memberType === "TEACHER" ? "Mã giảng viên *" : memberType === "STUDENT" ? "Mã sinh viên *" : "Mã sinh viên / giảng viên *"}
                     <input
                       name="studentId"
                       minLength={2}
@@ -226,10 +237,17 @@ export function AuthForm({ screen }: { screen: Screen }) {
                       required
                     />
                   </label>
-                  <label>
-                    Chuyên ngành *
-                    <input name="major" minLength={2} maxLength={90} required />
-                  </label>
+                  {memberType === "STUDENT" && <>
+                    <label>Chuyên ngành *
+                      <select name="major" required defaultValue="">
+                        <option value="">Chọn chuyên ngành</option>
+                        {majors.map(m => <option key={m} value={m}>{majorLabel(m)}</option>)}
+                      </select>
+                    </label>
+                    <label>Khóa (không bắt buộc)
+                      <input name="cohort" placeholder="VD: 20A" maxLength={3} pattern="[0-9]{2}[A-Z]" onChange={e => { e.target.value = e.target.value.toUpperCase().replace(/\s/g, ""); }} />
+                    </label>
+                  </>}
                   <label>
                     Email *
                     <input
@@ -248,7 +266,7 @@ export function AuthForm({ screen }: { screen: Screen }) {
               )}
               {(login ||
                 verify ||
-                register ||
+                (register && memberType) ||
                 reset ||
                 screen === "resend") && (
                 <Password
@@ -257,12 +275,12 @@ export function AuthForm({ screen }: { screen: Screen }) {
                   rules={register || reset}
                 />
               )}
-              {(register || reset) && (
+              {((register && memberType) || reset) && (
                 <Password name="confirm" label="Nhập lại mật khẩu" />
               )}
               {login && <Link href="/forgot-password">Quên mật khẩu?</Link>}
               {error && <p role="alert">{error}</p>}
-              <button className="btn strong" disabled={busy}>
+              <button className="btn strong" disabled={busy || (register && !memberType)}>
                 {busy
                   ? "Đang xử lý…"
                   : screen === "forgot-password"

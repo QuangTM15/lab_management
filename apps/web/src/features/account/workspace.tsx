@@ -6,6 +6,7 @@ import { Bot, Cpu, Orbit, Code, Settings, Sparkles } from "lucide-react";
 import { useIdentity } from "./session";
 import { type Account, type Person, call, message, roles } from "./api";
 import { Password, payload } from "./forms";
+import { MemberFields, majorLabel } from "./member-fields";
 import { AdminPanel } from "./management";
 import { Data, run } from "./shared";
 const avatars = {
@@ -100,10 +101,9 @@ function Profile({ user: u }: { user: Account }) {
                 ))}
               </select>
             </label>
+            <MemberFields initialType={u.memberType} initialMajor={u.major} initialCohort={u.cohort} />
             {(
               [
-                ["major", "Chuyên ngành"],
-                ["cohort", "Khóa học"],
                 ["skills", "Kỹ năng"],
                 ["interests", "Sở thích chuyên môn"],
                 ["website", "Liên kết cá nhân (HTTPS)"],
@@ -163,6 +163,8 @@ function Profile({ user: u }: { user: Account }) {
 function Members() {
   const [q, set] = useState("");
   const [major, setMajor] = useState("");
+  const [type, setType] = useState("");
+  const [cohort, setCohort] = useState("");
   return (
     <section>
       <h1>Danh bạ thành viên</h1>
@@ -178,6 +180,8 @@ function Members() {
           const rows = people.filter(
             (p) =>
               (!major || p.major === major) &&
+              (!type || p.memberType === type) &&
+              (!cohort || p.cohort === cohort) &&
               [p.name, p.major, p.skills]
                 .join(" ")
                 .toLowerCase()
@@ -196,9 +200,18 @@ function Members() {
                     new Set(people.map((p) => p.major).filter(Boolean)),
                   ).map((m) => (
                     <option key={m} value={m!}>
-                      {m}
+                      {majorLabel(m)}
                     </option>
                   ))}
+                </select>
+                <select aria-label="Đối tượng" value={type} onChange={e => setType(e.target.value)}>
+                  <option value="">Tất cả đối tượng</option>
+                  <option value="STUDENT">Sinh viên</option>
+                  <option value="TEACHER">Giảng viên</option>
+                </select>
+                <select aria-label="Khóa" value={cohort} onChange={e => setCohort(e.target.value)}>
+                  <option value="">Tất cả khóa</option>
+                  {Array.from(new Set(people.map(p => p.cohort).filter((c): c is string => !!c))).sort().map(c => <option key={c}>{c}</option>)}
                 </select>
                 <p>{rows.length} thành viên</p>
               </div>
@@ -208,7 +221,7 @@ function Members() {
                     <Avatar user={p} />
                     <strong>{p.name}</strong>
                     <small>{roles[p.role]}</small>
-                    <p>{[p.major, p.cohort].filter(Boolean).join(" · ")}</p>
+                    <p>{[p.memberType === "TEACHER" ? "Giảng viên" : p.memberType === "STUDENT" ? "Sinh viên" : null, majorLabel(p.major), p.cohort].filter(Boolean).join(" · ")}</p>
                     {p.skills && <p>{p.skills}</p>}
                     <details>
                       <summary>Xem hồ sơ</summary>

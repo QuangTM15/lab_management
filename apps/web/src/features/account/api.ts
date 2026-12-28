@@ -54,6 +54,7 @@ export type Person = {
   name: string;
   role: Role;
   major: string | null;
+  memberType?: "STUDENT" | "TEACHER" | null;
   skills: string | null;
   cohort: string | null;
   bio: string | null;

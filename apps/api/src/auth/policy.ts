@@ -35,14 +35,22 @@ export const password = current
       ),
   );
 export const credentials = z.strictObject({ username, name, email, password });
+export const memberFields = {
+  memberType: z.enum(["STUDENT", "TEACHER"]),
+  major: z.enum(["SE", "AI", "IC", "AS", "IA", "IS", "OTHER"]).optional(),
+  cohort: z.string().trim().toUpperCase().regex(/^(?:[0-9]{2}[A-Z])?$/).optional(),
+};
+export function validMember(d: { memberType: string; major?: string; cohort?: string }) {
+  return d.memberType === "STUDENT" ? !!d.major : !d.major && !d.cohort;
+}
 export const registration = credentials
   .extend({
     phone,
     studentId: z.string().trim().min(2).max(30),
-    major: name,
+    ...memberFields,
     confirm: current,
   })
-  .refine((d) => d.password === d.confirm);
+  .refine((d) => d.password === d.confirm && validMember(d));
 export function validate<T>(schema: z.ZodType<T>, body: unknown): T {
   const r = schema.safeParse(body);
   if (!r.success)
@@ -80,6 +88,7 @@ export const fields = {
   email: true,
   phone: true,
   major: true,
+  memberType: true,
   studentId: true,
   role: true,
   cohort: true,

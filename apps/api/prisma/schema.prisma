@@ -90,7 +90,13 @@ enum AccountState {
   DELETED
 }
 
+enum MemberType {
+  STUDENT
+  TEACHER
+}
+
 model User {
+  memberType MemberType?
   borrowRequests BorrowRequest[] @relation("BorrowRequester")
   borrowApprovals BorrowRequest[] @relation("BorrowApprover")
   borrowEvents BorrowEvent[]

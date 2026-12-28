@@ -20,6 +20,8 @@ import {
   current,
   id,
   name,
+  memberFields,
+  validMember,
   phone,
   recheck,
   revoke,
@@ -34,8 +36,7 @@ const short = z.string().trim().max(120);
 const profile = z.strictObject({
   name,
   phone: phone.or(z.literal("")),
-  major: short,
-  cohort: short,
+  ...memberFields,
   bio: z.string().trim().max(400),
   skills: short,
   interests: short,
@@ -44,7 +45,7 @@ const profile = z.strictObject({
     .max(240)
     .or(z.literal("")),
   avatar: z.enum(["bot", "chip", "orbit", "code", "gear", "spark"]),
-});
+}).refine(validMember);
 const action = z.strictObject({
   id,
   action: z.enum([
@@ -85,6 +86,7 @@ export class AccountsController {
         id: true,
         name: true,
         major: true,
+        memberType: true,
         role: true,
         cohort: true,
         skills: true,
@@ -100,7 +102,7 @@ export class AccountsController {
     const data = validate(profile, body);
     return this.db.$transaction(async (tx) => {
       const u = await recheck(tx, r);
-      await tx.user.update({ where: { id: u.id }, data });
+      await tx.user.update({ where: { id: u.id }, data: { ...data, major: data.major ?? null, cohort: data.cohort || null } });
       await audit(tx, u.id, u.id, "PROFILE");
       return { ok: true };
     });
@@ -169,6 +171,8 @@ export class AccountsController {
           email: true,
           phone: true,
           major: true,
+          memberType: true,
+          cohort: true,
           studentId: true,
           username: true,
           role: true,
