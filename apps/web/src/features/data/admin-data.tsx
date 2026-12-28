@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { AlertCircle, ArrowRight, CalendarDays, CheckCircle2, Cloud, Download, ExternalLink, FileBarChart, FileSpreadsheet, Link2, LoaderCircle, RefreshCw, Settings2 } from "lucide-react";
+import { AlertCircle, ArrowRight, CalendarDays, CheckCircle2, Cloud, Copy, Download, ExternalLink, FileBarChart, FileSpreadsheet, Link2, LoaderCircle, RefreshCw } from "lucide-react";
 import { Dialog } from "@/features/inventory/inventory-dialogs";
 import { dataCall, download, errorMessage, type SheetStatus } from "./api";
 
@@ -62,21 +62,17 @@ export function SheetsWorkspace({ onBusy }: { onBusy: (value: boolean) => void }
   return (
     <div className="dx-stack">
       <section className="dx-card">
-        <div className="dx-section-head"><span className="dx-icon green"><Cloud /></span><div><h2>Đồng bộ Google Sheets</h2><p>PostgreSQL là nguồn dữ liệu chính của Lab.</p></div></div>
-        <div className="dx-direction">
-          <span><span className="dx-icon blue"><Settings2 /></span><strong>Lab Management</strong><small>Dữ liệu trên web</small></span>
-          <ArrowRight size={24} />
-          <span><span className="dx-icon green"><FileSpreadsheet /></span><strong>Google Sheets</strong><small>Bảng tính đích</small></span>
-        </div>
+        <div className="dx-section-head"><span className="dx-icon green"><Cloud /></span><div><h2>Đồng bộ Google Sheets</h2><p>Cập nhật bảng tính từ dữ liệu kho hiện tại.</p></div></div>
+        <div style={{ display: "flex", alignItems: "center", flexWrap: "wrap", gap: 12, padding: "8px 0" }}><strong>Lab Management</strong><ArrowRight size={18} /><strong>Google Sheets</strong></div>
         {!status?.serviceEmail && status && <div className="dx-notice warning"><AlertCircle size={19} />
           Chưa cấu hình service account Google trên máy chủ. Thiết lập file JSON riêng trước khi kết nối.</div>}
-        {status?.serviceEmail && <div className="dx-service"><span>Chia sẻ bảng tính cho service account với quyền Editor</span><code>{status.serviceEmail}</code></div>}
+        {status?.serviceEmail && <div className="dx-service"><span>Chia sẻ bảng tính cho service account với quyền Editor</span><code style={{ overflowWrap: "anywhere" }}>{status.serviceEmail}</code><button type="button" className="im-button" onClick={async () => { try { await navigator.clipboard.writeText(status.serviceEmail!); setError(""); setSuccess("Đã sao chép email."); } catch { setError("Không sao chép được. Hãy chọn và sao chép email thủ công."); } }}><Copy size={16} /> Sao chép email</button></div>}
         <form className="dx-config" onSubmit={(e) => { e.preventDefault(); void save(); }}>
           <label className="dx-field"><span>Đường dẫn Google Sheets</span><input type="url" required placeholder="https://docs.google.com/spreadsheets/d/…/edit"
             value={url} disabled={!!busy || running} onChange={(e) => setUrl(e.target.value)} /></label>
           <button className="im-button" type="submit" disabled={!url || !!busy || running || !status?.serviceEmail}>{busy === "save" ? <LoaderCircle className="dx-spin" size={17} /> : <Link2 size={17} />} Kiểm tra và lưu</button>
         </form>
-        <p className="dx-muted">Bảng tính phải là Google Sheets gốc với 5 tab kho và tab nhật ký theo mẫu của Lab. Không sửa ngược dữ liệu trên web.</p>
+        <p className="dx-muted">Sử dụng Google Sheets gốc theo mẫu Lab.</p>
       </section>
       {setting && <section className="dx-card">
         <div className="dx-section-head"><span className="dx-icon blue"><FileSpreadsheet /></span><div><h2>{setting.title}</h2><p>Bảng tính đang được cấu hình</p></div><a className="dx-open" href={sheetLink(setting.spreadsheetId)} target="_blank" rel="noopener noreferrer">Mở bảng <ExternalLink size={16} /></a></div>
@@ -90,7 +86,7 @@ export function SheetsWorkspace({ onBusy }: { onBusy: (value: boolean) => void }
       {error && <div className="dx-notice error" role="alert"><AlertCircle size={18} />{error}</div>}
       {success && <div className="dx-notice success" role="status"><CheckCircle2 size={18} />{success}</div>}
       {confirm && <Dialog title="Ghi đè dữ liệu Google Sheets?" onClose={busy ? () => {} : () => setConfirm(false)}>
-        <div className="dx-confirm"><p>Đồng bộ dữ liệu hiện tại của web sang <strong>{setting?.title}</strong>. Các dữ liệu cũ trong vùng được quản lý sẽ bị thay thế. Hãy chắc chắn đây là bảng tính đúng và đã có bản sao dự phòng nếu cần.</p>
+        <div className="dx-confirm"><p>Dữ liệu từ hàng 5 trở đi trong 6 tab được quản lý của <strong>{setting?.title}</strong> sẽ bị ghi đè. Dữ liệu trên web không thay đổi.</p>
           <div className="dx-actions"><button className="im-button" disabled={!!busy} onClick={() => setConfirm(false)}>Hủy</button>
             <button className="im-button im-primary" disabled={!!busy} onClick={() => void sync()}>{busy ? <LoaderCircle className="dx-spin" size={17} /> : <RefreshCw size={17} />} Xác nhận đồng bộ</button></div></div>
       </Dialog>}
@@ -136,7 +132,7 @@ export function ReportWorkspace({ onBusy }: { onBusy: (value: boolean) => void }
             <label key={id} className="dx-type" data-checked={types.includes(id)}><input type="checkbox" checked={types.includes(id)} onChange={(e) => setTypes((previous) => e.target.checked ? [...previous, id] : previous.filter((t) => t !== id))} />
               <span><strong>{label}</strong><small>{detail}</small></span></label>
           ))}</div>
-          <div className="dx-actions"><button type="submit" className="im-button im-primary" disabled={!!busy || !types.length || !from || !to || from > to}>{busy === "report" ? <LoaderCircle className="dx-spin" size={17} /> : <Download size={17} />} Xuất báo cáo Excel</button></div>
+          <div className="dx-actions"><span className="dx-muted">Đã chọn {types.length}/{reportTypes.length} loại dữ liệu</span><button type="submit" className="im-button im-primary" disabled={!!busy || !types.length || !from || !to || from > to}>{busy === "report" ? <LoaderCircle className="dx-spin" size={17} /> : <Download size={17} />} Xuất báo cáo Excel</button></div>
         </form>
       </section>
       {error && <div className="dx-notice error" role="alert"><AlertCircle size={18} />{error}</div>}

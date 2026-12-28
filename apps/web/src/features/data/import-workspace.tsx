@@ -65,7 +65,7 @@ function Decision({ item, decision, onChange, onEdit }: {
         ) : decision === "SKIP" ? (
           <small className="dx-tag muted">Không nhập</small>
         ) : item.candidates.length ? (
-          <small className="dx-amber">Có {item.candidates.length} linh kiện tương tự. Kiểm tra tên và thông số.</small>
+          <small className="dx-amber">{item.candidates.length} gợi ý đối chiếu</small>
         ) : <small>Không tìm thấy linh kiện tương tự.</small>}
       </td>
       <td><button className="im-icon" title="Chỉnh sửa dữ liệu" aria-label={`Chỉnh sửa dòng ${row.row}`} onClick={onEdit}><Pencil size={16} /></button></td>
@@ -102,7 +102,7 @@ function RowEditor({ row, zone, categories, close, save, busy }: {
   return (
     <Dialog title={`Chỉnh sửa dòng ${row.row}`} onClose={busy ? () => {} : close}>
       <form className="dx-editor" onSubmit={(e) => { e.preventDefault(); void save(data); }}>
-        <p className="dx-muted">Chỉnh thông tin nhập kho, sau đó hệ thống sẽ đối chiếu lại linh kiện.</p>
+        
         <div className="dx-fields">
           {fields.map(({ key, label, required, wide }) => {
             const must = required || (key === "condition" && zone !== "A");
@@ -296,15 +296,15 @@ export default function ImportWorkspace({ onBusy }: { onBusy: (busy: boolean) =>
           <button className="im-button" disabled={currentPage <= 1} onClick={() => setPage(currentPage - 1)}>Trước</button>
           <button className="im-button" disabled={currentPage >= pages} onClick={() => setPage(currentPage + 1)}>Sau</button></div>
         {(duplicateSelected || unsafe) && <div className="dx-notice error"><AlertCircle size={17} />Chỉnh các dòng không hợp lệ hoặc chỉ chọn một dòng cho mỗi linh kiện.</div>}
-        <div className="dx-commit-bar"><span className="dx-muted">Tồn kho chỉ thay đổi khi xác nhận nhập.</span><button className="im-button im-primary"
+        <div className="dx-commit-bar"><span className="dx-muted">{remaining ? `Còn ${remaining} dòng cần xử lý` : `${selected.length} dòng sẵn sàng nhập`}</span><button className="im-button im-primary"
           disabled={busy || !!remaining || !selected.length || unsafe || duplicateSelected} onClick={() => setConfirm(true)}><Upload size={17} /> Nhập {selected.length} dòng</button></div>
       </section>}
       {editing && preview && <RowEditor row={editing} zone={preview.zoneCode} categories={options?.categories.map((c) => c.name) ?? []}
         close={() => setEditing(null)} save={revise} busy={busy} />}
       {matching && <MatchEditor key={matching.row.row} {...matching} busy={busy} close={() => setMatching(null)} save={(row) => revise(row, matching.candidate.componentId)} />}
       {confirm && <Dialog title="Xác nhận nhập kho" onClose={busy ? () => {} : () => setConfirm(false)}>
-        <div className="dx-confirm"><p>Hệ thống sẽ nhập <strong>{selected.length} dòng</strong> vào khu <strong>{preview?.zoneCode}</strong>, bỏ qua {skipped} dòng. Các mục đã chọn sẽ được cộng số lượng, tạo mới hoặc khôi phục theo từng dòng.</p>
-          <div className="dx-hint"><AlertCircle size={18} />Nội dung tab này sẽ được đánh dấu đã nhập để tránh cộng trùng. Hãy kiểm tra kỹ trước khi tiếp tục.</div>
+        <div className="dx-confirm"><p>Khu vực: <strong>{preview?.zoneCode}</strong></p><div className="dx-summary" style={{ gridTemplateColumns: "repeat(2, minmax(0, 1fr))" }}><div className="green"><span>Số dòng nhập</span><strong>{selected.length}</strong></div><div><span>Bỏ qua</span><strong>{skipped}</strong></div></div>
+          <p className="dx-muted">Tồn kho sẽ được cập nhật theo phương án đã chọn.</p>
           <div className="dx-actions"><button className="im-button" disabled={busy} onClick={() => setConfirm(false)}>Quay lại</button>
             <button className="im-button im-primary" disabled={busy} onClick={() => void commit()}>{busy ? <LoaderCircle className="dx-spin" size={18} /> : <CheckCircle2 size={18} />} Xác nhận nhập</button></div></div>
       </Dialog>}
