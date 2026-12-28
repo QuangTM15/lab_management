@@ -224,9 +224,10 @@ export function Dashboard() {
     routes.push(
       ["/inventory/manage", "Quản lý kho", Package],
       [queue, "Quản lý phiếu", ClipboardList],
-      ["/inventory/data", "Dữ liệu & báo cáo", FileSpreadsheet],
+      ["/inventory/data", "Nhập Excel", FileSpreadsheet],
     );
   else routes.push([loans, "Phiếu của tôi", ClipboardList]);
+  if (user.role === "ADMIN") routes.push(["/reports", "Báo cáo hệ thống", FileSpreadsheet], ["/inventory/sheets", "Google Sheets", FileSpreadsheet]);
   routes.push(
     user.role === "ADMIN"
       ? ["/admin", "Quản lý tài khoản", Users]

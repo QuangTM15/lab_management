@@ -83,7 +83,6 @@ export function SheetsWorkspace({ onBusy }: { onBusy: (value: boolean) => void }
         <div className="dx-sheet-details"><div><span>Trạng thái</span><strong className={"dx-tag " + (setting.syncState === "SUCCESS" ? "green" : setting.syncState === "FAILED" || running ? "amber" : "blue")}>{labels[setting.syncState] ?? setting.syncState}</strong></div>
           <div><span>Đồng bộ gần nhất</span><strong>{setting.syncedAt ? formatTime(setting.syncedAt) : "Chưa đồng bộ"}</strong></div>
           <div><span>Số dòng lần gần nhất</span><strong>{setting.syncedRows ?? "—"}</strong></div></div>
-        <div className="dx-hint"><AlertCircle size={18} /><span>Đồng bộ sẽ thay thế dữ liệu từ hàng 5 trở đi ở 5 tab kho và nhật ký mượn trả, kể cả xóa các dòng cũ dư thừa. Tiêu đề và định dạng được giữ nguyên. Nhật ký có tên người mượn và người duyệt; chỉ dùng bảng nội bộ có quyền phù hợp.</span></div>
         <div className="dx-actions"><button className="im-button" disabled={!!busy} onClick={() => void reload()}><RefreshCw size={17} /> Làm mới trạng thái</button>
           <button className="im-button im-primary" disabled={!!busy || running || !status?.serviceEmail} onClick={() => setConfirm(true)}>
             {busy === "sync" ? <LoaderCircle className="dx-spin" size={17} /> : <RefreshCw size={17} />} Đồng bộ ngay</button></div>
@@ -100,6 +99,7 @@ export function SheetsWorkspace({ onBusy }: { onBusy: (value: boolean) => void }
 }
 
 const reportTypes = [
+  ["CATALOG", "Danh mục tồn kho", "Dữ liệu kho hiện tại theo mẫu Lab"],
   ["INVENTORY", "Kho linh kiện", "Nhập kho, kiểm kê, chỉnh sửa, lưu trữ"],
   ["BORROW", "Mượn trả", "Duyệt, bàn giao, xác nhận trả đồ"],
   ["ACCOUNT", "Tài khoản", "Phê duyệt, phân quyền, thay đổi hồ sơ"],
@@ -110,15 +110,14 @@ const reportTypes = [
 export function ReportWorkspace({ onBusy }: { onBusy: (value: boolean) => void }) {
   const [from, setFrom] = useState(() => today().slice(0, 8) + "01");
   const [to, setTo] = useState(today);
-  const [types, setTypes] = useState<string[]>(["INVENTORY", "BORROW"]);
+  const [types, setTypes] = useState<string[]>(reportTypes.map(([id]) => id));
   const [busy, setBusy] = useState("");
   const [error, setError] = useState("");
   const [success, setSuccess] = useState("");
-  async function run(kind: "catalog" | "report") {
+  async function run(kind: "report") {
     setBusy(kind); onBusy(true); setError(""); setSuccess("");
     try {
-      if (kind === "catalog") await download("/export", `lab-inventory-${today()}.xlsx`);
-      else await download("/report", `lab-report-${from}-${to}.xlsx`, { from, to, types });
+      await download("/report", `lab-report-${from}-${to}.xlsx`, { from, to, types });
       setSuccess("File Excel đã được tạo.");
     } catch (e) { setError(errorMessage(e)); }
     finally { setBusy(""); onBusy(false); }
@@ -126,18 +125,13 @@ export function ReportWorkspace({ onBusy }: { onBusy: (value: boolean) => void }
   return (
     <div className="dx-stack">
       <section className="dx-card">
-        <div className="dx-section-head"><span className="dx-icon green"><FileSpreadsheet /></span><div><h2>Xuất dữ liệu kho</h2><p>File Excel theo đúng mẫu Lab, gồm tồn kho đang hoạt động và nhật ký mượn trả.</p></div></div>
-        <div className="dx-export-line"><div className="dx-format"><FileSpreadsheet /><div><strong>Excel (.xlsx)</strong><small>5 khu vực · Nhật ký mượn trả</small></div></div>
-          <button className="im-button im-primary" disabled={!!busy} onClick={() => void run("catalog")}>{busy === "catalog" ? <LoaderCircle className="dx-spin" size={17} /> : <Download size={17} />} Xuất danh mục</button></div>
-      </section>
-      <section className="dx-card">
-        <div className="dx-section-head"><span className="dx-icon blue"><FileBarChart /></span><div><h2>Báo cáo hoạt động</h2><p>Chọn khoảng thời gian và các loại hoạt động cần báo cáo.</p></div></div>
+        <div className="dx-section-head"><span className="dx-icon blue"><FileBarChart /></span><div><h2>Xuất báo cáo</h2><p>Khoảng thời gian áp dụng cho lịch sử hoạt động; danh mục lấy tồn kho hiện tại.</p></div></div>
         <form className="dx-report" onSubmit={(e) => { e.preventDefault(); void run("report"); }}>
           <div className="dx-date-grid">
             <label className="dx-field"><span><CalendarDays size={16} /> Từ ngày</span><input type="date" value={from} max={to} required onChange={(e) => setFrom(e.target.value)} /></label>
             <label className="dx-field"><span><CalendarDays size={16} /> Đến ngày</span><input type="date" value={to} min={from} max={today()} required onChange={(e) => setTo(e.target.value)} /></label>
           </div>
-          <div className="dx-split"><strong>Loại hoạt động</strong><button className="dx-retry" type="button" onClick={() => setTypes(types.length === reportTypes.length ? [] : reportTypes.map(([id]) => id))}>{types.length === reportTypes.length ? "Bỏ chọn tất cả" : "Chọn tất cả"}</button></div>
+          <div className="dx-split"><strong>Dữ liệu báo cáo</strong><button className="dx-retry" type="button" onClick={() => setTypes(types.length === reportTypes.length ? [] : reportTypes.map(([id]) => id))}>{types.length === reportTypes.length ? "Bỏ chọn tất cả" : "Chọn tất cả"}</button></div>
           <div className="dx-type-grid">{reportTypes.map(([id, label, detail]) => (
             <label key={id} className="dx-type" data-checked={types.includes(id)}><input type="checkbox" checked={types.includes(id)} onChange={(e) => setTypes((previous) => e.target.checked ? [...previous, id] : previous.filter((t) => t !== id))} />
               <span><strong>{label}</strong><small>{detail}</small></span></label>

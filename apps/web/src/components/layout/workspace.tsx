@@ -7,6 +7,7 @@ import {
   Bell,
   ChevronDown,
   LayoutDashboard,
+  FileBarChart,
   Menu,
   Moon,
   Package,
@@ -109,7 +110,8 @@ function Navigation({
           ? [
               ["Quản lý kho", "/inventory/manage"],
               ["Kiểm kê", "/inventory/count"],
-              ["Dữ liệu & báo cáo", "/inventory/data"],
+              ["Nhập Excel", "/inventory/data"],
+              ...(user.role === "ADMIN" ? [["Google Sheets", "/inventory/sheets"]] : []),
             ]
           : []),
       ],
@@ -209,6 +211,7 @@ function Navigation({
             </div>
           );
         })}
+        {user.role === "ADMIN" && <Link title="Báo cáo hệ thống" href="/reports" onClick={close} aria-current={path === "/reports" ? "page" : undefined}><FileBarChart /><span>Báo cáo hệ thống</span></Link>}
       </nav>
     </>
   );
@@ -237,7 +240,7 @@ function Internal({ children }: { children: ReactNode }) {
   useEffect(() => {
     close();
   }, [route]);
-  const title = path.startsWith("/inventory/borrow")
+  const title = path === "/reports" ? "Báo cáo hệ thống" : path.startsWith("/inventory/borrow")
     ? "Mượn trả"
     : path.startsWith("/inventory")
       ? "Kho linh kiện"
@@ -313,7 +316,7 @@ function Internal({ children }: { children: ReactNode }) {
 export default function Workspace({ children }: { children: ReactNode }) {
   const user = useIdentity(),
     path = usePathname();
-  if (/^\/(dashboard|inventory|admin|members|manager|profile)(\/|$)/.test(path))
+  if (/^\/(dashboard|inventory|admin|members|manager|profile|reports)(\/|$)/.test(path))
     return user ? (
       <Internal
         key={

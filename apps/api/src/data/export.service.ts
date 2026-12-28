@@ -12,7 +12,7 @@ const formatDate = (d: Date) => d.toISOString().slice(0, 10).split("-").reverse(
 const MAX_EXPORT = 12000;
 const reportSchema = z.strictObject({
   from: z.iso.date(), to: z.iso.date(),
-  types: z.array(z.enum(["INVENTORY", "BORROW", "ACCOUNT", "DATA", "SECURITY"])).min(1).max(5),
+  types: z.array(z.enum(["INVENTORY", "BORROW", "ACCOUNT", "DATA", "SECURITY", "CATALOG"])).min(1).max(6),
 });
 const borrowLabels: Record<string, string> = {
   BORROWED: "Đang mượn", PARTIALLY_RETURNED: "Trả một phần", COMPLETED: "Đã trả", ISSUE: "Đã xử lý thiếu/hỏng",
@@ -104,8 +104,8 @@ export class DataExportService {
       throw new BadRequestException("Khoảng thời gian báo cáo phải từ 1 đến 366 ngày.");
     const tabs = await this.db.$transaction(async (tx) => {
       const user = await recheck(tx, request, true);
-      const logs = await tx.auditLog.findMany({ where: { at: { gte: from, lt: to } },
-        orderBy: { at: "desc" }, take: MAX_EXPORT + 1 });
+      const logs = input.types.some((t) => t !== "CATALOG") ? await tx.auditLog.findMany({ where: { at: { gte: from, lt: to } },
+        orderBy: { at: "desc" }, take: MAX_EXPORT + 1 }) : [];
       const security = input.types.includes("SECURITY") ? await tx.securityEvent.findMany({
         where: { at: { gte: from, lt: to } }, orderBy: { at: "desc" }, take: MAX_EXPORT + 1,
         select: { at: true, userId: true, kind: true },
@@ -128,10 +128,12 @@ export class DataExportService {
         log.userId ? names.get(log.userId) ?? log.userId : null, null, null, null, null, null, null]);
       await audit(tx, user.id, user.id, JSON.stringify({ schemaVersion: 1, module: "DATA", event: "REPORT_EXPORT",
         from: input.from, to: input.to, types: input.types, count: rows.length }));
-      return [{ title: "Bao_cao_hoat_dong", headers: [
+      const result: DataTab[] = input.types.includes("CATALOG") ? (await catalogTabs(tx)).filter((t) => t.title !== borrowTemplate.title) : [];
+      if (input.types.some((t) => t !== "CATALOG")) result.push({ title: "Bao_cao_hoat_dong", headers: [
         "Thời gian", "Phân loại", "Hoạt động", "Người thực hiện", "Khu vực", "Đối tượng",
         "Chênh lệch", "Trước", "Sau / Chi tiết", "Ghi chú",
-      ], rows }];
+      ], rows });
+      return result;
     }, { timeout: 30000 });
     return excelBuffer(tabs);
   }

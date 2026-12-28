@@ -47,8 +47,8 @@ function Decision({ item, decision, onChange, onEdit }: {
           <option value="">Chọn cách xử lý</option>
           <option value="SKIP">Bỏ qua dòng này</option>
           {!item.candidates.some((c) => c.exact) && <option value="CREATE" disabled={!!item.issues.length}>Tạo linh kiện mới</option>}
-          {item.candidates.map((c) => <option key={c.componentId} value={c.componentId} disabled={!!c.reason || !!item.issues.length}>
-            {actionLabel(c)}: {c.name}{c.model ? " · " + c.model : ""}{c.reason ? " — " + c.reason : ""}
+          {item.candidates.map((c) => <option key={c.componentId} value={c.componentId} disabled={!!c.reason && !c.reason.startsWith("Đơn vị khác") || !!item.issues.length}>
+            {actionLabel(c)}: {c.name}{c.model ? " · " + c.model : ""}{c.reason?.startsWith("Đơn vị khác") ? ` — Đối chiếu đơn vị (${c.unit})` : c.reason ? " — " + c.reason : ""}
           </option>)}
         </select>
         {candidate ? (
@@ -71,6 +71,27 @@ function Decision({ item, decision, onChange, onEdit }: {
       <td><button className="im-icon" title="Chỉnh sửa dữ liệu" aria-label={`Chỉnh sửa dòng ${row.row}`} onClick={onEdit}><Pencil size={16} /></button></td>
     </tr>
   );
+}
+
+function MatchEditor({ row, candidate, busy, close, save }: {
+  row: ImportRow; candidate: Candidate; busy: boolean; close: () => void; save: (row: ImportRow) => Promise<void>;
+}) {
+  const [quantity, setQuantity] = useState(row.quantity);
+  const [confirmed, setConfirmed] = useState(false);
+  const amount = Number(quantity);
+  const valid = quantity.trim() !== "" && Number.isInteger(amount) && amount > 0 && amount <= 2147483647 && (candidate.available ?? 0) + amount <= 2147483647;
+  return <Dialog title="Đối chiếu linh kiện" onClose={busy ? () => {} : close}>
+    <form className="dx-editor" onSubmit={(e) => { e.preventDefault(); if (valid && confirmed) void save({ ...row, unit: candidate.unit, quantity }); }}>
+      <div className="dx-fields">
+        <div><small>Trong Excel</small><p><strong>{row.name}</strong></p><p>{row.quantity || "Chưa kiểm kê"} {row.unit}</p></div>
+        <div><small>Trong kho</small><p><strong>{candidate.name}</strong></p><p>{candidate.model} · {candidate.unit}</p></div>
+        <label className="wide"><span>Số lượng bổ sung ({candidate.unit})</span><input type="number" min={1} max={2147483647} step={1} required value={quantity} onChange={(e) => { setQuantity(e.target.value); setConfirmed(false); }} /></label>
+      </div>
+      <div className="dx-summary"><div><span>Hiện tại</span><strong>{candidate.available ?? (candidate.inventoryId ? "Chưa kiểm kê" : 0)}</strong></div><div><span>Bổ sung</span><strong>{valid ? amount : "—"}</strong></div><div><span>Sau nhập</span><strong>{valid && (candidate.available !== null || !candidate.inventoryId) ? (candidate.available ?? 0) + amount : "—"}</strong></div></div>
+      <label className="dx-type"><input type="checkbox" checked={confirmed} onChange={(e) => setConfirmed(e.target.checked)} /><span>Xác nhận cùng linh kiện và số lượng đã quy đổi đúng đơn vị.</span></label>
+      <div className="dx-actions"><button type="button" className="im-button" disabled={busy} onClick={close}>Hủy</button><button className="im-button im-primary" disabled={busy || !valid || !confirmed}>Xác nhận đối chiếu</button></div>
+    </form>
+  </Dialog>;
 }
 
 function RowEditor({ row, zone, categories, close, save, busy }: {
@@ -115,6 +136,7 @@ export default function ImportWorkspace({ onBusy }: { onBusy: (busy: boolean) =>
   const [decisions, setDecisions] = useState<Record<number, string>>({});
   const [receipt, setReceipt] = useState<Receipt | null>(null);
   const [editing, setEditing] = useState<ImportRow | null>(null);
+  const [matching, setMatching] = useState<{ row: ImportRow; candidate: Candidate } | null>(null);
   const [confirm, setConfirm] = useState(false);
   const [busy, setBusy] = useState(false);
   const [notice, setNotice] = useState("");
@@ -160,13 +182,16 @@ export default function ImportWorkspace({ onBusy }: { onBusy: (busy: boolean) =>
     finally { working(false); }
   }
 
-  async function revise(row: ImportRow) {
+  async function revise(row: ImportRow, target?: string) {
     if (!preview) return;
     working(true); setNotice("");
     try {
       const data = await dataCall<Preview>("/import/revise", { draftId: preview.draftId, version: preview.version, row });
       applyPreview(data, decisions, row.row);
-      setEditing(null);
+      if (target && data.rows.some((r) => r.data.row === row.row && !r.issues.length && r.candidates.some((c) => c.componentId === target && !c.reason))) {
+        setDecisions((old) => ({ ...old, [row.row]: target }));
+      }
+      setEditing(null); setMatching(null);
     } catch (e) { setNotice(errorMessage(e)); setEditing(null); }
     finally { working(false); }
   }
@@ -228,7 +253,7 @@ export default function ImportWorkspace({ onBusy }: { onBusy: (busy: boolean) =>
             {busy && !preview ? <LoaderCircle className="dx-spin" size={18} /> : <ArrowRight size={18} />} Kiểm tra file
           </button>
         </div>
-        <div className="dx-hint"><AlertCircle size={17} /><span>Nhập bổ sung, không ghi đè dữ liệu kho. Mỗi lần chọn một khu; dòng trống và dòng ví dụ được bỏ qua.</span></div>
+
       </section>
       {notice && <div role="alert" className="dx-notice error"><AlertCircle size={19} />{notice}</div>}
       {receipt && <section className="dx-card dx-success" role="status">
@@ -258,7 +283,11 @@ export default function ImportWorkspace({ onBusy }: { onBusy: (busy: boolean) =>
           <table className="dx-table"><thead><tr><th>Dòng</th><th>Linh kiện</th><th>Số lượng</th><th>Vị trí / tình trạng</th><th>Đối chiếu và xử lý</th><th><span className="sr-only">Sửa</span></th></tr></thead>
             <tbody>{visible.slice((currentPage - 1) * 15, currentPage * 15).map((r) => (
               <Decision key={r.data.row} item={r} decision={decisions[r.data.row] ?? ""}
-                onChange={(value) => setDecisions((old) => ({ ...old, [r.data.row]: value }))} onEdit={() => setEditing(r.data)} />
+                onChange={(value) => {
+                  const candidate = r.candidates.find((c) => c.componentId === value);
+                  if (candidate?.reason?.startsWith("Đơn vị khác")) setMatching({ row: r.data, candidate });
+                  else setDecisions((old) => ({ ...old, [r.data.row]: value }));
+                }} onEdit={() => setEditing(r.data)} />
             ))}</tbody>
           </table>
           {!visible.length && <p className="dx-empty">Không có dòng nào trong bộ lọc này.</p>}
@@ -272,6 +301,7 @@ export default function ImportWorkspace({ onBusy }: { onBusy: (busy: boolean) =>
       </section>}
       {editing && preview && <RowEditor row={editing} zone={preview.zoneCode} categories={options?.categories.map((c) => c.name) ?? []}
         close={() => setEditing(null)} save={revise} busy={busy} />}
+      {matching && <MatchEditor key={matching.row.row} {...matching} busy={busy} close={() => setMatching(null)} save={(row) => revise(row, matching.candidate.componentId)} />}
       {confirm && <Dialog title="Xác nhận nhập kho" onClose={busy ? () => {} : () => setConfirm(false)}>
         <div className="dx-confirm"><p>Hệ thống sẽ nhập <strong>{selected.length} dòng</strong> vào khu <strong>{preview?.zoneCode}</strong>, bỏ qua {skipped} dòng. Các mục đã chọn sẽ được cộng số lượng, tạo mới hoặc khôi phục theo từng dòng.</p>
           <div className="dx-hint"><AlertCircle size={18} />Nội dung tab này sẽ được đánh dấu đã nhập để tránh cộng trùng. Hãy kiểm tra kỹ trước khi tiếp tục.</div>
