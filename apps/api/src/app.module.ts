@@ -1,3 +1,4 @@
+import { DashboardController } from "./dashboard/dashboard.controller";
 import { DataModule } from "./data/data.module";
 import { BorrowModule } from "./borrow/borrow.module";
 import { Limits } from "./auth/limits";
@@ -12,7 +13,7 @@ import { AccountsController } from "./auth/accounts.controller";
 import { Mailer } from "./auth/mailer";
 @Module({
   imports: [HealthModule, InventoryModule, DatabaseModule, BorrowModule, DataModule],
-  controllers: [AuthController, AccountsController],
+  controllers: [AuthController, AccountsController, DashboardController],
   providers: [Limits, Mailer, { provide: APP_GUARD, useClass: AccessGuard }],
 })
 export class AppModule {}
