@@ -259,7 +259,7 @@ test("Phase 02: HTTP + PostgreSQL", async (t) => {
     const forged = await request("auth/me", null, "lab_session=not-a-session", 401);
     assert.match(forged.setCookie, /lab_session=/);
   });
-  await t.test("borrow handover and return restricted to approving manager", async () => {
+  await t.test("borrow handover restricted; authorized managers and admins can receive returns", async () => {
     const zone = await db.zone.findUniqueOrThrow({ where: { code: "B" } });
     const category = await db.category.create({data:{name:"Security test"}});
     const component = await db.component.create({data:{name:"Security test component", unit:"cái",categoryId:category.id}});
@@ -277,8 +277,8 @@ test("Phase 02: HTTP + PostgreSQL", async (t) => {
     await act(m,"APPROVE");
     await act(a,"HANDOVER",{},403);
     await act(m,"HANDOVER");
-    await act(a,"RETURN",{items:[{itemId:ticket.items[0].id,returned:2,damaged:0,lost:0}]},403);
-    await act(m,"RETURN",{items:[{itemId:ticket.items[0].id,returned:2,damaged:0,lost:0}]});
+    await act(a,"RETURN",{items:[{itemId:ticket.items[0].id,returned:1,damaged:0,lost:0}]});
+    await act(m,"RETURN",{items:[{itemId:ticket.items[0].id,returned:1,damaged:0,lost:0}]});
     assert.equal((await db.inventory.findUniqueOrThrow({where:{id:stock.id}})).available,10);
     const second = (await request("borrow",{batchId:randomUUID(),purpose:"Recovery test",dueDate:"2099-01-01",items:[{inventoryId:stock.id,quantity:1}]},borrowCookie))[0];
     await request("borrow/"+second.id+"/action",{operationId:randomUUID(),action:"APPROVE_HANDOVER"},m);
@@ -289,7 +289,7 @@ test("Phase 02: HTTP + PostgreSQL", async (t) => {
       await request("borrow/"+second.id+"/action",{operationId:randomUUID(),action:"RETURN",items:[{itemId:second.items[0].id,returned:1,damaged:0,lost:0}]},a);
       const returned = await db.borrowEvent.findFirstOrThrow({where:{requestId:second.id,action:"RETURN"}});
       assert.equal(returned.actorId,owner);
-      assert.equal(returned.details.adminRecovery,true);
+      assert.equal(returned.details.adminRecovery,undefined);
     } finally {
       await db.managerZone.create({data:{userId:user.id,zoneId:zone.id}});
     }

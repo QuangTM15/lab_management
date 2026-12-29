@@ -38,7 +38,7 @@ export class BorrowService {
    const approver = p.approverId ? byId.get(p.approverId) : undefined;
    const eligible = approver && (approver.role==="ADMIN" || approver.assignments.some(a=>a.zoneId===p.zoneId));
    return {...p,canProcess:manage && relevant.has(p.status) && p.requesterId!==u.id &&
-     (p.approverId===u.id || (u.role==="ADMIN" && p.approverId!==null && !eligible))};
+     (p.status!=="APPROVED" || p.approverId===u.id || (u.role==="ADMIN" && p.approverId!==null && !eligible))};
  });
  });}
  create(r:Signed,body:unknown){const d=parse(create,body);return this.db.$transaction(async tx=>{
@@ -64,7 +64,7 @@ export class BorrowService {
  }
  // Normally only the approving person can complete their loan. An admin may
  // recover an orphaned loan if the original approver has lost access.
- const assignedAction = d.action==="HANDOVER" || d.action==="RETURN" || (d.action==="CANCEL" && !own);
+ const assignedAction = d.action==="HANDOVER" || (d.action==="CANCEL" && !own);
  const recovery = assignedAction && p.approverId!==u.id && u.role==="ADMIN" && p.approverId!==null
    && !(await eligibleApprover(tx,p.approverId,p.zoneId));
  if(assignedAction && p.approverId!==u.id && !recovery)
@@ -89,6 +89,6 @@ export class BorrowService {
  }
  await event(tx,key,u.id,d.action,d.operationId,d.note,{changes,...(recovery?{adminRecovery:true,originalApproverId:p.approverId}:{})});
  const updated = await tx.borrowRequest.findUniqueOrThrow({where:{id:key},include});
- return {...updated,canProcess:!own&&(updated.approverId===u.id||recovery)};
+ return {...updated,canProcess:!own&&(["BORROWED","PARTIALLY_RETURNED"].includes(updated.status)|| (updated.status==="APPROVED"&&(updated.approverId===u.id||recovery)))};
  },{timeout:30000});}
 }

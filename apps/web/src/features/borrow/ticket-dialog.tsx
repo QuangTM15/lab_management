@@ -40,7 +40,7 @@ export default function TicketDialog({
     assigned = review && (t.canProcess ?? t.approver?.id === user.id);
   const pending = t.status === "PENDING",
     approved = t.status === "APPROVED";
-  const receive = assigned && onLoan(t);
+  const receive = review && onLoan(t);
   const expired = t.dueDate.slice(0, 10) < today();
   const [confirm, setConfirm] = useState<Action | null>(null);
   const [advanced, setAdvanced] = useState(false);
@@ -115,7 +115,7 @@ export default function TicketDialog({
           </strong>
           <p>{t.purpose}</p>
           {t.approver && <small>Người duyệt · {t.approver.name}</small>}
-          {assigned && t.approver?.id !== user.id && <small>Admin xử lý thay người duyệt không còn quyền.</small>}
+          {assigned && approved && t.approver?.id !== user.id && <small>Admin xử lý thay người duyệt không còn quyền.</small>}
         </div>
         <fieldset disabled={busy}>
           {confirm ? (
@@ -237,8 +237,8 @@ export default function TicketDialog({
                       : "Sẽ đóng phiếu sau khi xác nhận."}
                 </p>
               )}
-              {review && !assigned && (approved || onLoan(t)) && (
-                <p>Người duyệt phụ trách bàn giao và xác nhận trả đồ.</p>
+              {review && !assigned && approved && (
+                <p>Người duyệt phụ trách bàn giao.</p>
               )}
               {expired && (approved || pending) && (
                 <p>Đã qua hạn trả. Không thể duyệt hoặc bàn giao.</p>

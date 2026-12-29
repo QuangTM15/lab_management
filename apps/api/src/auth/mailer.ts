@@ -1,5 +1,6 @@
 import { Injectable, Logger, OnModuleDestroy } from "@nestjs/common";
 import { createTransport, type Transporter } from "nodemailer";
+import { OAuth2Client } from "google-auth-library";
 import { origin } from "./access.guard";
 
 export type MailPurpose = "VERIFY" | "RESET" | "APPROVED" | "REJECTED";
@@ -71,6 +72,40 @@ export function mailContent(purpose: MailPurpose, raw?: string) {
 export class Mailer implements OnModuleDestroy {
   private transport?: Transporter;
   private pending = 0;
+  private oauth?: OAuth2Client;
+  private provider() {
+    const provider = process.env.MAIL_PROVIDER || "smtp";
+    if (provider !== "smtp" && provider !== "gmail_api") throw new Error("Invalid MAIL_PROVIDER");
+    return provider;
+  }
+  private gmail() {
+    const { GMAIL_CLIENT_ID, GMAIL_CLIENT_SECRET, GMAIL_REFRESH_TOKEN, MAIL_FROM } = process.env;
+    if (!GMAIL_CLIENT_ID || !GMAIL_CLIENT_SECRET || !GMAIL_REFRESH_TOKEN || !MAIL_FROM)
+      throw new Error("Missing Gmail API configuration");
+    if (!this.oauth) {
+      this.oauth = new OAuth2Client(GMAIL_CLIENT_ID, GMAIL_CLIENT_SECRET);
+      this.oauth.setCredentials({ refresh_token: GMAIL_REFRESH_TOKEN });
+    }
+    return this.oauth;
+  }
+  private async deliver(email: string, content: { subject: string; text: string; html?: string }) {
+    this.assertConfigured();
+    const options = { from: process.env.MAIL_FROM!, to: email, ...content, disableFileAccess: true, disableUrlAccess: true };
+    if (this.provider() === "smtp") {
+      const result = await this.connection().sendMail(options);
+      return Boolean(result.accepted?.length);
+    }
+    const mime = await createTransport({ streamTransport: true, buffer: true, newline: "windows" }).sendMail(options);
+    const { token } = await this.gmail().getAccessToken();
+    if (!token) throw new Error("Gmail access token unavailable");
+    const response = await fetch("https://gmail.googleapis.com/gmail/v1/users/me/messages/send", {
+      method: "POST", redirect: "error", signal: AbortSignal.timeout(15000),
+      headers: { Authorization: "Bearer " + token, "Content-Type": "application/json" },
+      body: JSON.stringify({ raw: Buffer.isBuffer(mime.message) ? mime.message.toString("base64url") : (() => { throw new Error("Expected MIME buffer"); })() }),
+    });
+    await response.text();
+    return response.ok;
+  }
   private settings() {
     const {
       SMTP_HOST: host,
@@ -98,7 +133,11 @@ export class Mailer implements OnModuleDestroy {
     return { host, user, pass, port, from };
   }
   assertConfigured() {
-    this.settings();
+    if (this.provider() === "gmail_api") {
+      if (process.env.NODE_ENV === "test") throw new Error("SMTP is disabled in automated tests");
+      if (process.env.NODE_ENV === "production" && !origin().startsWith("https:")) throw new Error("Production requires HTTPS");
+      this.gmail();
+    } else this.settings();
   }
   private connection() {
     const { host, user, pass, port } = this.settings();
@@ -114,25 +153,21 @@ export class Mailer implements OnModuleDestroy {
     }));
   }
   async check() {
-    await this.connection().verify();
+    this.assertConfigured();
+    if (this.provider() === "gmail_api") {
+      if (!(await this.gmail().getAccessToken()).token) throw new Error("Gmail token unavailable");
+    } else await this.connection().verify();
   }
   async send(email: string, purpose: MailPurpose, raw?: string) {
     if (this.pending >= 8) return false;
     this.pending++;
     try {
-      const result = await this.connection().sendMail({
-        from: this.settings().from,
-        to: email,
-        ...mailContent(purpose, raw),
-        disableFileAccess: true,
-        disableUrlAccess: true,
-      });
-      if (!result.accepted?.length) throw new Error("Recipient not accepted");
+      if (!(await this.deliver(email, mailContent(purpose, raw)))) throw new Error("Recipient not accepted");
       return true;
     } catch {
       // Never log SMTP error payloads: they may contain addresses or secrets.
       Logger.error(
-        "Không gửi được email. Kiểm tra cấu hình SMTP và kết nối mạng.",
+        "Không gửi được email. Kiểm tra cấu hình gửi mail và kết nối mạng.",
         "Mailer",
       );
       return false;
@@ -141,10 +176,11 @@ export class Mailer implements OnModuleDestroy {
     }
   }
   async sendBorrow(email: string, subject: string, text: string) {
-    try {
-      const result = await this.connection().sendMail({from:this.settings().from,to:email,subject,text,disableFileAccess:true,disableUrlAccess:true});
-      return Boolean(result.accepted?.length);
-    } catch { return false; }
+    if (this.pending >= 8) return false;
+    this.pending++;
+    try { return await this.deliver(email, { subject, text }); }
+    catch { return false; }
+    finally { this.pending--; }
   }
   onModuleDestroy() {
     this.transport?.close();

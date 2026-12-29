@@ -6,10 +6,10 @@ async function main() {
     loadEnvironment();
     mailer.assertConfigured();
     await mailer.check();
-    console.log("SMTP: xác thực và kết nối thành công.");
+    console.log("Mail provider: xác thực thành công. Cần gửi thư thực tế để kiểm tra delivery.");
   } catch {
     console.error(
-      "SMTP: kiểm tra thất bại. Kiểm tra apps/api/.env, mật khẩu ứng dụng và kết nối mạng.",
+      "Mail provider: kiểm tra thất bại. Kiểm tra cấu hình và kết nối mạng.",
     );
     process.exitCode = 1;
   } finally {

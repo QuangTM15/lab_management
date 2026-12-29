@@ -3,6 +3,13 @@ import type { NextConfig } from "next";
 const nextConfig: NextConfig = {
   poweredByHeader: false,
   productionBrowserSourceMaps: false,
+  async rewrites() {
+    const target = process.env.API_PROXY_TARGET;
+    if (!target) return [];
+    const url = new URL(target);
+    if (url.protocol !== "https:" || url.origin !== target) throw new Error("API_PROXY_TARGET must be an HTTPS origin");
+    return [{ source: "/api/:path*", destination: target + "/api/:path*" }];
+  },
   async headers() {
     return [
       {
