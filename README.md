@@ -1,95 +1,192 @@
-# AI Robotics Lab · Lab Management
+# AI Robotics Lab Management
 
-Hệ thống nội bộ gồm cổng thông tin, danh mục linh kiện, tài khoản và phân quyền thành viên. Chức năng nhập kho, mượn trả và tích hợp Google Sheets sẽ được triển khai ở các phase tiếp theo.
+![Version](https://img.shields.io/badge/version-1.0_Beta-0D9488)
+![CI](https://github.com/QuangTM15/lab_management/actions/workflows/ci.yml/badge.svg)
+![License](https://img.shields.io/badge/license-MIT-blue)
+![Status](https://img.shields.io/badge/status-active_development-22C55E)
 
-## Chạy trên Windows
+Hệ thống quản lý phòng Lab được phát triển dành cho **AI Robotics Lab — Đại học FPT**, nhằm số hóa hoạt động quản lý linh kiện, thiết bị, mượn trả và kết nối thành viên.
 
-Dùng Node.js 22.20.x, npm 10 và Docker Desktop đang chạy Linux containers. Từ thư mục gốc, chạy từng lệnh PowerShell:
+Dự án hướng tới một nền tảng dùng chung, có khả năng mở rộng và được tiếp tục phát triển bởi các thế hệ thành viên trong Lab.
 
-```powershell
-npm.cmd ci
-npm.cmd run accounts:setup
-npm.cmd run mail:check
-npm.cmd run admin:create
-npm.cmd run dev
+**Live website:** https://airblab.vercel.app
+
+## Features
+
+- Dashboard tổng quan theo vai trò người dùng.
+- Tra cứu, tìm kiếm và phân loại linh kiện, thiết bị.
+- Đăng ký mượn, phê duyệt, bàn giao và xác nhận trả.
+- Quản lý kho, nhập kho, kiểm kê và lưu trữ.
+- Nhập dữ liệu Excel và xuất báo cáo hệ thống.
+- Đồng bộ dữ liệu từ hệ thống sang Google Sheets.
+- Danh bạ thành viên và quản lý hồ sơ cá nhân.
+- Đăng ký tài khoản, xác minh email và phân quyền.
+- Giao diện Light Mode và Dark Mode.
+
+### User Roles
+
+| Role    | Description                                                       |
+| ------- | ----------------------------------------------------------------- |
+| Member  | Tra cứu linh kiện, đăng ký mượn trả và quản lý hồ sơ cá nhân.     |
+| Manager | Quản lý kho và xử lý phiếu mượn trả trong khu vực được phân công. |
+| Admin   | Quản lý toàn hệ thống, tài khoản, phân quyền, dữ liệu và báo cáo. |
+
+## Tech Stack
+
+![TypeScript](https://img.shields.io/badge/TypeScript-3178C6?logo=typescript&logoColor=white)
+![Next.js](https://img.shields.io/badge/Next.js-000000?logo=nextdotjs&logoColor=white)
+![React](https://img.shields.io/badge/React-20232A?logo=react&logoColor=61DAFB)
+![NestJS](https://img.shields.io/badge/NestJS-E0234E?logo=nestjs&logoColor=white)
+![PostgreSQL](https://img.shields.io/badge/PostgreSQL-4169E1?logo=postgresql&logoColor=white)
+![Prisma](https://img.shields.io/badge/Prisma-2D3748?logo=prisma&logoColor=white)
+![Docker](https://img.shields.io/badge/Docker-2496ED?logo=docker&logoColor=white)
+![GitHub Actions](https://img.shields.io/badge/GitHub_Actions-2088FF?logo=githubactions&logoColor=white)
+
+| Layer        | Technology                                  |
+| ------------ | ------------------------------------------- |
+| Frontend     | Next.js, React, TypeScript                  |
+| Backend      | NestJS, TypeScript                          |
+| Database     | PostgreSQL, Prisma ORM                      |
+| Integration  | Gmail API, SMTP, Google Sheets API, ExcelJS |
+| Development  | npm Workspaces, Docker                      |
+| CI/CD        | GitHub Actions                              |
+| Beta Hosting | Vercel, Render, Neon                        |
+
+## Project Structure
+
+```text
+lab_management/
+├── apps/
+│   ├── api/                 # Backend application
+│   │   ├── prisma/          # Database schema and migrations
+│   │   ├── scripts/         # Local setup scripts
+│   │   └── src/             # API and business logic
+│   └── web/                 # Frontend application
+│       ├── public/          # Static assets
+│       └── src/             # Pages, components and features
+├── packages/                # Shared packages (reserved)
+├── tests/                   # Automated tests
+├── .github/workflows/       # CI pipeline
+├── .env.example             # Environment configuration template
+├── compose.yaml             # Local database configuration
+├── package.json
+├── README.md
+└── LICENSE
 ```
 
-- `accounts:setup` khởi động PostgreSQL, áp dụng migration; giữ nguyên volume và không nạp lại dữ liệu kho. Với database local hoàn toàn mới, nếu muốn thêm dữ liệu kho mẫu, chạy thêm `npm.cmd run db:setup`.
-- `admin:create` chỉ chạy một lần để tạo Admin đầu tiên. Chọn email mình kiểm soát; CLI không hiển thị mật khẩu. Không có tài khoản mặc định.
-- Web: http://localhost:3000. Email gửi qua SMTP thật; kiểm tra hộp thư đến và thư rác. Trên localhost, mở liên kết trên chính máy chạy web.
-- Người dùng đăng ký, xác minh email, chờ Admin phê duyệt, sau đó đăng nhập. Admin có thể phân công Manager theo khu; mọi thành viên đã đăng nhập được tra cứu kho.
-- Trước khi tự hạ quyền hoặc xóa tài khoản Admin, hãy cấp quyền cho người tiếp quản, yêu cầu họ đăng nhập thành công và kiểm tra tài khoản. Admin không được thay đổi quyền hoặc xóa Admin khác.
+## Getting Started
 
-## Email thực tế
+### Requirements
 
-- Cấu hình `apps/api/.env` riêng theo `.env.example`, gồm SMTP_HOST, SMTP_PORT, SMTP_USER, SMTP_PASS và MAIL_FROM. Với Gmail, dùng mật khẩu ứng dụng, không dùng mật khẩu đăng nhập Google.
-- `npm.cmd run mail:check` kiểm tra xác thực SMTP mà không gửi thư. API không tự chuyển sang SMTP giả khi thiếu cấu hình.
-- Đăng ký và quên mật khẩu trả thông báo chung để bảo vệ thông tin tài khoản. Nếu chưa nhận thư xác minh, dùng trang Gửi lại thư xác minh với email và mật khẩu; kết quả gửi được báo rõ. Giới hạn 3 yêu cầu gửi/15 phút theo tài khoản và cơ chế khóa đăng nhập vẫn áp dụng.
-- Sau khi Admin duyệt hoặc từ chối, hệ thống gửi email thông báo. Nếu SMTP thất bại, trạng thái duyệt vẫn được lưu. Không có cơ chế hàng đợi gửi lại tự động ở phiên bản này.
-- Nhật ký kỹ thuật và API quản lý phiên vẫn được giữ phía máy chủ, không hiển thị trong giao diện thông thường.
-- Không cần chạy lại migration hoặc tạo Admin với Phase 02.1 nếu Phase 02 đã thiết lập. Nếu container Mailpit cũ còn chạy thì có thể dừng hoặc xóa riêng container đó, không xóa volume database.
+- Node.js 22.20.x
+- npm 10.x
+- Git
+- Docker Desktop hoặc Docker Engine với Docker Compose
 
-## Kiểm thử
+### 1. Clone repository
 
-```powershell
-npm.cmd run test:accounts
-npm.cmd run lint
-npm.cmd run typecheck
-npm.cmd run build
+```bash
+git clone https://github.com/QuangTM15/lab_management.git
+cd lab_management
+npm ci
 ```
 
-Test tài khoản chỉ tạo một database tạm riêng trên PostgreSQL local và xóa chính database tạm khi kết thúc. Không dùng database kho hoặc SMTP thật. Không chạy test nếu cấu hình local chưa được khởi tạo.
+### 2. Configure environment
 
-## Triển khai thực tế (chưa cấu hình server)
+Tạo các file cấu hình từ template có sẵn.
 
-- Cài HTTPS và reverse proxy cùng origin: web ở `/`, API ở `/api/` (Nest lắng nghe loopback). Cấu hình `WEB_ORIGIN` bằng origin HTTPS, `NEXT_PUBLIC_API_URL=/api` trước khi build web; đặt `NODE_ENV=production` lúc chạy API.
-- Cấu hình `DATABASE_URL` và các biến SMTP theo `.env.example` tại `apps/api/.env`. Không đưa SMTP/DB secret lên Git hoặc vào frontend.
-- Sử dụng migration `npm run db:migrate --workspace=@lab-management/api`; không dùng script tạo DB local hoặc seed mẫu đối với DB thật.
-- Sử dụng PostgreSQL riêng, quyền tối thiểu, sao lưu định kỳ và thử phục hồi.
-- Rate limit nguồn là bộ đếm tạm theo kết nối IP trong một tiến trình API; nếu sau reverse proxy cần cấu hình trust proxy và giới hạn ở proxy trước khi phục vụ nhiều máy. Không coi địa chỉ IP là định danh thiết bị. Khóa đăng nhập do nhập sai mật khẩu lưu trong DB, Admin mở được; khóa tài khoản do Admin thực hiện sẽ thu hồi phiên.
-- Kiểm tra HTTPS, SMTP thật, phục hồi backup và security review trên server trước khi mở quyền cho thành viên thực tế.
+Windows PowerShell:
 
-## Cấu trúc
+```powershell
+Copy-Item .env.example apps/api/.env
+Copy-Item apps/web/.env.example apps/web/.env.local
+```
 
-- `apps/web` — Next.js, React và TypeScript.
-- `apps/api` — NestJS, Prisma và PostgreSQL.
-- `tests/accounts.test.mjs` — test luồng tài khoản qua HTTP và database thật, cô lập dữ liệu test.
+Cấu hình dịch vụ gửi email trong `apps/api/.env` bằng SMTP hoặc Gmail API.
 
-## Module 5 — Dữ liệu và báo cáo
+Google Sheets là tích hợp tùy chọn, yêu cầu Google Service Account và quyền truy cập bảng tính tương ứng.
 
-Áp dụng migration mới bằng `npm run accounts:setup` (không chạy seed lại trên kho đang sử dụng).
-Menu **Kho linh kiện → Dữ liệu & báo cáo**:
+Không commit file `.env`, thông tin đăng nhập hoặc private key lên repository.
 
-- Admin và Manager: nhập file `.xlsx` theo mẫu Lab (tối đa 2 MB, 1.000 dòng thực tế mỗi khu). Chọn khu được phân công; kiểm tra và chỉnh các dòng rồi xác nhận. Các tab có tiêu đề tại hàng 4. Không nhập tab tổng quan hoặc nhật ký; bỏ qua dòng ghi [Ví dụ]. Không nhập công thức ở cột dữ liệu nghiệp vụ; công thức sẵn có ở cột ghi chú chỉ lấy kết quả văn bản đã lưu (không chạy công thức).
-- Nhập kho là **bổ sung**, không ghi đè số lượng hoặc thông tin của linh kiện hiện có. Số lượng trống là chưa kiểm kê; với tồn kho chưa kiểm kê cần kiểm kê trước khi cộng thêm. Bản ghi đã lưu trữ có thể được khôi phục và nhập thêm trong cùng thao tác. Nội dung tab đã được nhập thành công không thể nhập lại vào cùng khu, kể cả những dòng đã bỏ qua; tạo một file chỉ chứa các dòng bổ sung còn lại khi cần.
-- Admin: xuất Excel kho hiện hành và báo cáo hoạt động theo khoảng ngày, loại hoạt động. Báo cáo không xuất mật khẩu, token hay dữ liệu phiên. File xuất không phải file sao lưu database; nhập lại file xuất là thao tác cộng kho.
-- Admin: cấu hình một Google Sheet đích và chủ động bấm **Đồng bộ ngay**. Dữ liệu web thay thế vùng dữ liệu từ hàng 5 ở 5 tab kho và tab nhật ký, không chỉnh tab tổng quan, tiêu đề hay định dạng. Không tải thay đổi từ Google Sheets về web. Thay đổi kho phát sinh sau khi chụp dữ liệu sẽ được đưa vào lần đồng bộ sau.
+### 3. Initialize database
 
-### Kết nối Google Sheets
+Khởi động Docker và chạy:
 
-1. Tạo Google Cloud project, bật Google Sheets API; tạo service account và lấy khóa JSON (nếu chính sách tổ chức cho phép).
-2. Đặt file tại `apps/api/secrets/service-account.json` (đã nằm trong gitignore). Trong **apps/api/.env** thêm đường dẫn tuyệt đối, ví dụ:
+```bash
+npm run accounts:setup
+```
 
-   ```dotenv
-   GOOGLE_SERVICE_ACCOUNT_FILE=D:/lab_management/apps/api/secrets/service-account.json
-   ```
+Nếu sử dụng database local mới và muốn có dữ liệu kho mẫu:
 
-3. Mở bản sao Google Sheets thử nghiệm. Nếu đang mở dưới định dạng Excel, chọn **File → Save as Google Sheets** để tạo bảng tính gốc; dùng đường dẫn mới. Chia sẻ riêng bảng cho email service account ở quyền Editor; không chia sẻ công khai vì có tên người mượn/duyệt. Giữ nguyên các tên tab và tiêu đề hàng 4 theo mẫu.
-4. Khởi động lại API. Đăng nhập Admin, mở Google Sheets trong trang Dữ liệu & báo cáo, dán link, kiểm tra và lưu. Chỉ khi bấm xác nhận đồng bộ mới ghi dữ liệu.
-5. Không đưa file JSON, private key hoặc file .env thật lên GitHub. Khi chưa có service account, nhập Excel và xuất báo cáo vẫn hoạt động bình thường.
+```bash
+npm run db:setup
+```
 
-Kiểm tra code: `npm run lint`, `npm run typecheck`, `npm run build`. Kiểm tra riêng đọc/ghi Excel: `npm run test:data`.
+Chỉ sử dụng dữ liệu mẫu trong môi trường phát triển.
 
+### 4. Create administrator
 
-## Kiểm tra bảo mật trước khi mở Beta
+```bash
+npm run admin:create
+```
 
-- Không chặn F12. Mọi nội dung gửi đến trình duyệt đều có thể xem được. API phải xác thực phiên và kiểm tra quyền ở server; trình duyệt không nhận password hash, SMTP password, khóa Google hoặc credential DB.
-- Mật khẩu đã được băm Argon2id với salt riêng (19 MiB, 2 vòng, 1 luồng); token phiên/reset/xác minh lưu hash SHA-256. Không lưu mật khẩu có thể giải mã. Khuyến nghị mật khẩu dài và duy nhất, tối thiểu theo quy tắc hiện có.
-- Production: đặt HTTPS cùng origin, NEXT_PUBLIC_API_URL=/api trước build; reverse proxy chuyển /api/* tới Nest, không bỏ tiền tố. API_HOST mặc định 127.0.0.1; môi trường container có thể cần 0.0.0.0, nhưng chỉ expose qua proxy được kiểm soát. TRUST_PROXY mặc định rỗng; chỉ đặt loopback hoặc địa chỉ/CIDR chính xác của proxy được tin cậy. Proxy phải xóa/ghi đè X-Forwarded-For nếu nhận từ internet. Không mở cổng PostgreSQL công khai.
-- CSP production có nonce riêng theo request; CSP dev nới lỏng để Hot Reload. Không công khai source map, truyền session qua cookie HttpOnly, Secure (HTTPS), SameSite=Strict. Nếu deploy khác origin, cần kiểm thử cookie và điều chỉnh kiến trúc, không tắt bảo mật cookie để làm cho đăng nhập chạy.
-- Rate limit và giới hạn tài nguyên là theo tiến trình, phù hợp Beta một instance; cần thêm giới hạn ở hosting/reverse proxy và bộ đếm dùng chung nếu chạy nhiều instance. Khóa tài khoản tạm do nhiều lần sai mật khẩu có thể bị lạm dụng để gây gián đoạn đăng nhập; giữ ít nhất hai Admin và phương án khôi phục.
-- Định dạng Google Sheets có nhật ký mượn trả (tên người mượn, mục đích). Chỉ chia sẻ file cho người có quyền nội bộ; không bật anyone-with-link. Service account chỉ được cấp Editor cho file cần đồng bộ. Lưu JSON key ngoài source hoặc trong secrets/, không đưa lên GitHub; thay key ngay nếu nghi ngờ lộ.
-- Sao lưu và thử phục hồi DB; không chạy seed/reset/truncate trên DB thực. Kiểm tra secrets trong lịch sử Git và chạy npm audit --omit=dev trước khi deploy. Không bao giờ gửi giá trị .env qua chat.
-- Khi người duyệt còn quyền, chỉ người đó được bàn giao/nhận trả hoặc hủy thay người mượn. Admin có thể xử lý phiếu bị bỏ lại khi người duyệt không còn hoạt động hoặc mất quyền khu vực; sự kiện ghi rõ người thực hiện và lý do xử lý thay. Tài khoản đã được duyệt không tự chuyển đối tượng Sinh viên/Giảng viên.
-- Kiểm thử nhanh: npm run build, node --test tests/security.test.mjs tests/data.test.mjs, npm run test:accounts (chỉ PostgreSQL local test). Kiểm thử thủ công trên HTTPS: đăng nhập/đăng xuất, reset, quyền theo khu, duyệt/nhận trả, upload Excel, đồng bộ bản sao Google Sheets, xuất báo cáo Admin.
-- Đây là rà soát code và kiểm thử hồi quy, không phải chứng nhận kiểm thử xâm nhập production. Cần kiểm tra cấu hình host, TLS, backup và quyền Google thực tế khi triển khai.
+Tạo tài khoản Admin đầu tiên thông qua CLI. Hệ thống không cung cấp tài khoản hoặc mật khẩu mặc định.
+
+### 5. Run application
+
+```bash
+npm run dev
+```
+
+| Service      | URL                              |
+| ------------ | -------------------------------- |
+| Web          | http://localhost:3000            |
+| API          | http://localhost:3001/api        |
+| Health Check | http://localhost:3001/api/health |
+
+Trên Windows, có thể sử dụng `npm.cmd` thay cho `npm` nếu PowerShell chặn script.
+
+## Testing
+
+```bash
+npm run lint
+npm run typecheck
+npm run test:accounts
+npm run test:data
+npm run build
+npm audit --omit=dev
+```
+
+GitHub Actions tự động kiểm tra chất lượng mã nguồn khi có Push hoặc Pull Request vào nhánh `main`.
+
+Các bài kiểm thử tài khoản sử dụng database local cô lập, không sử dụng database production.
+
+## Development & Contributing
+
+Dự án hiện đang ở giai đoạn **V1.0 Beta** và sẽ tiếp tục được phát triển qua nhiều phiên bản dựa trên nhu cầu thực tế của Lab.
+
+Mọi thành viên đều được khuyến khích tham gia:
+
+- Báo cáo lỗi và đề xuất tính năng thông qua GitHub Issues.
+- Cải thiện giao diện và trải nghiệm người dùng.
+- Phát triển chức năng mới.
+- Bổ sung kiểm thử và tài liệu.
+
+Quy trình đóng góp:
+
+1. Fork hoặc clone repository.
+2. Tạo branch riêng cho tính năng hoặc bản sửa lỗi.
+3. Thực hiện thay đổi và kiểm thử local.
+4. Tạo Pull Request để được review trước khi merge.
+
+Không sử dụng dữ liệu cá nhân, thông tin nội bộ hoặc thông tin xác thực production trong quá trình phát triển.
+
+## License
+
+This project is licensed under the [MIT License](LICENSE).
+
+---
+
+**AI Robotics Lab Management**
+
+Initiated by **To Minh Quang** — FPT University.
