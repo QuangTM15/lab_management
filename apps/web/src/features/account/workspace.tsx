@@ -1,10 +1,11 @@
 "use client";
 import Link from "next/link";
 import { useState } from "react";
-import { Bot, Cpu, Orbit, Code, Settings, Sparkles } from "lucide-react";
+import { Bot, Cpu, Orbit, Code, Settings, Sparkles, Copy, Phone, Mail, UserRound } from "lucide-react";
 
 import { useIdentity } from "./session";
-import { type Account, type Person, call, message, roles } from "./api";
+import { type Account, type Person, type MemberProfile, call, message, roles } from "./api";
+import { Dialog } from "@/features/inventory/inventory-dialogs";
 import { Password, payload } from "./forms";
 import { MemberFields, majorLabel } from "./member-fields";
 import { AdminPanel } from "./management";
@@ -28,6 +29,11 @@ export function Avatar({ user }: { user: Person }) {
 function Profile({ user: u }: { user: Account }) {
   const [error, setError] = useState("");
   const [icon, setIcon] = useState(u.avatar || "bot");
+  const [sharing, setSharing] = useState({
+    sharePhone: u.sharePhone ?? false,
+    shareEmail: u.shareEmail ?? false,
+    shareStudentId: u.shareStudentId ?? false,
+  });
   return (
     <>
       <section>
@@ -44,14 +50,13 @@ function Profile({ user: u }: { user: Account }) {
           </div>
         </div>
         <p>
-          Họ tên và các mục giới thiệu hiển thị trong danh bạ nội bộ. Email,
-          điện thoại và mã sinh viên chỉ dành cho bạn và Admin.
+          Họ tên và các mục giới thiệu hiển thị trong danh bạ nội bộ. Bạn có thể chọn thông tin liên hệ muốn chia sẻ với thành viên Lab.
         </p>
         <form
           onSubmit={async (e) => {
             try {
               const data = payload(e);
-              await call("/accounts/profile", data);
+              await call("/accounts/profile", { ...data, ...sharing });
               window.location.reload();
             } catch (err) {
               setError(message(err));
@@ -124,6 +129,24 @@ function Profile({ user: u }: { user: Account }) {
             Giới thiệu
             <textarea name="bio" maxLength={400} defaultValue={u.bio || ""} />
           </label>
+          <fieldset className="profile-sharing">
+            <legend>Chia sẻ trong danh bạ</legend>
+            <p>Chỉ thành viên đã được duyệt mới xem được thông tin bạn chia sẻ. Bạn và Admin vẫn xem được thông tin đầy đủ.</p>
+            {([
+              ["sharePhone", "Số điện thoại"],
+              ["shareEmail", "Email"],
+              ["shareStudentId", "Mã sinh viên / giảng viên"],
+            ] as const).map(([key, label]) => (
+              <label key={key}>
+                <input
+                  type="checkbox"
+                  checked={sharing[key]}
+                  onChange={(e) => setSharing({ ...sharing, [key]: e.target.checked })}
+                />
+                {label}
+              </label>
+            ))}
+          </fieldset>
           {error && <p role="alert">{error}</p>}
           <button className="btn strong">Lưu hồ sơ</button>
         </form>
@@ -160,11 +183,95 @@ function Profile({ user: u }: { user: Account }) {
     </>
   );
 }
+function ContactRow({ label, value, href }: {
+  label: string;
+  value: string | null;
+  href?: string;
+}) {
+  const [notice, setNotice] = useState("");
+  return (
+    <div className="member-contact-row">
+      <div>
+        <dt>{label}</dt>
+        <dd>{value ? (href ? <a href={href}>{value}</a> : value) : <span>Chưa chia sẻ hoặc cập nhật</span>}</dd>
+        {notice && <small role="status">{notice}</small>}
+      </div>
+      {value && (
+        <button
+          type="button"
+          className="btn member-copy"
+          aria-label={`Sao chép ${label}`}
+          onClick={async () => {
+            try {
+              await navigator.clipboard.writeText(value);
+              setNotice("Đã sao chép");
+            } catch {
+              setNotice("Hãy chọn và sao chép nội dung.");
+            }
+          }}
+        >
+          <Copy size={16} />
+        </button>
+      )}
+    </div>
+  );
+}
+
+function MemberDialog({ person, onClose }: { person: Person; onClose: () => void }) {
+  return (
+    <Dialog title="Hồ sơ thành viên" onClose={onClose}>
+      <Data<MemberProfile> path={`members/${encodeURIComponent(person.id)}`}>
+        {(p) => (
+          <div className="member-detail">
+            <div className="identity-line">
+              <Avatar user={p} />
+              <div>
+                <h3>{p.name}</h3>
+                <p>{roles[p.role]}{p.memberType ? ` · ${p.memberType === "TEACHER" ? "Giảng viên" : "Sinh viên"}` : ""}</p>
+              </div>
+            </div>
+            {p.memberType === "STUDENT" && (
+              <dl className="member-academic">
+                <div><dt>Chuyên ngành</dt><dd>{majorLabel(p.major) || "Chưa cập nhật"}</dd></div>
+                <div><dt>Khóa</dt><dd>{p.cohort || "Chưa cập nhật"}</dd></div>
+              </dl>
+            )}
+            <h3>Thông tin liên hệ</h3>
+            <dl className="member-contact">
+              <ContactRow label="Số điện thoại" value={p.phone} href={p.phone && /^\+?[0-9]{9,15}$/.test(p.phone) ? `tel:${p.phone}` : undefined} />
+              <ContactRow label="Email" value={p.email} href={p.email ? `mailto:${encodeURIComponent(p.email).replace("%40", "@")}` : undefined} />
+              <ContactRow label={p.memberType === "TEACHER" ? "Mã giảng viên" : p.memberType === "STUDENT" ? "Mã sinh viên" : "Mã sinh viên / giảng viên"} value={p.studentId} />
+            </dl>
+            {(p.phone || p.email) && (
+              <div className="member-contact-actions">
+                {p.phone && /^\+?[0-9]{9,15}$/.test(p.phone) && <a className="btn strong" href={`tel:${p.phone}`}><Phone size={16} /> Gọi điện</a>}
+                {p.email && <a className="btn" href={`mailto:${encodeURIComponent(p.email).replace("%40", "@")}`}><Mail size={16} /> Gửi email</a>}
+              </div>
+            )}
+            {(p.bio || p.skills || p.interests || p.website) && (
+              <div className="member-about">
+                <h3>Giới thiệu</h3>
+                {p.bio && <p>{p.bio}</p>}
+                {p.skills && <p><strong>Kỹ năng:</strong> {p.skills}</p>}
+                {p.interests && <p><strong>Sở thích chuyên môn:</strong> {p.interests}</p>}
+                {p.website && /^https:\/\//i.test(p.website) && (
+                  <a href={p.website} target="_blank" rel="noopener noreferrer">Trang cá nhân</a>
+                )}
+              </div>
+            )}
+          </div>
+        )}
+      </Data>
+    </Dialog>
+  );
+}
+
 function Members() {
   const [q, set] = useState("");
   const [major, setMajor] = useState("");
   const [type, setType] = useState("");
   const [cohort, setCohort] = useState("");
+  const [selected, setSelected] = useState<Person | null>(null);
   return (
     <section>
       <h1>Danh bạ thành viên</h1>
@@ -223,20 +330,9 @@ function Members() {
                     <small>{roles[p.role]}</small>
                     <p>{[p.memberType === "TEACHER" ? "Giảng viên" : p.memberType === "STUDENT" ? "Sinh viên" : null, majorLabel(p.major), p.cohort].filter(Boolean).join(" · ")}</p>
                     {p.skills && <p>{p.skills}</p>}
-                    <details>
-                      <summary>Xem hồ sơ</summary>
-                      <p>{p.bio}</p>
-                      {p.interests && <p>{p.interests}</p>}
-                      {p.website && (
-                        <a
-                          href={p.website}
-                          target="_blank"
-                          rel="noopener noreferrer"
-                        >
-                          Trang cá nhân
-                        </a>
-                      )}
-                    </details>
+                    <button type="button" className="btn member-view" onClick={() => setSelected(p)}>
+                      <UserRound size={16} /> Xem hồ sơ
+                    </button>
                   </article>
                 ))}
               </div>
@@ -245,6 +341,7 @@ function Members() {
           );
         }}
       </Data>
+      {selected && <MemberDialog key={selected.id} person={selected} onClose={() => setSelected(null)} />}
     </section>
   );
 }

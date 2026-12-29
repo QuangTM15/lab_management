@@ -302,10 +302,10 @@
   height: 64px;
   border-radius: 50%;
 }
-.member-card details {
+.member-card .member-view {
   width: 100%;
-  border-top: 1px solid var(--line);
   margin-top: auto;
+  color: var(--green);
 }
 .member-card small {
   color: var(--green);
@@ -366,9 +366,6 @@
 }
 .member-card {
   background: var(--surface);
-}
-.member-card:has(summary) {
-  align-self: start;
 }
 .metrics {
   display: flex;
@@ -477,4 +474,141 @@
   .panels > section {
     padding: 16px;
   }
+}
+
+
+/* Member profile and contact visibility */
+.profile-sharing {
+  display: grid;
+  gap: 10px;
+  padding: 16px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  min-width: 0;
+}
+
+.profile-sharing legend {
+  padding-inline: 6px;
+  color: var(--ink);
+}
+
+.profile-sharing p {
+  font-size: 13px;
+}
+
+.account .profile-sharing label {
+  display: flex;
+  gap: 10px;
+  align-items: center;
+  min-height: 28px;
+}
+
+.account .profile-sharing input[type="checkbox"] {
+  width: 18px;
+  height: 18px;
+  margin: 0;
+  accent-color: var(--green);
+  flex-shrink: 0;
+}
+
+.member-detail {
+  display: grid;
+  gap: 14px;
+  overflow-wrap: anywhere;
+}
+
+.member-detail .identity-line {
+  margin: 0;
+  padding: 0 0 16px;
+}
+
+.member-detail .avatar {
+  width: 58px;
+  height: 58px;
+  border-radius: 18px;
+}
+
+.member-detail h3 {
+  font-size: 15px;
+  color: var(--ink);
+  font-weight: 680;
+}
+
+.member-detail .identity-line h3 {
+  font-size: 20px;
+}
+
+.member-detail dl {
+  margin: 0;
+}
+
+.member-academic {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+}
+
+.member-academic > div,
+.member-contact {
+  background: var(--canvas);
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  padding: 12px;
+}
+
+.member-detail dt {
+  color: var(--muted);
+  font-size: 12px;
+  margin-bottom: 5px;
+}
+
+.member-detail dd {
+  margin: 0;
+  font-size: 14px;
+  font-weight: 600;
+}
+
+.member-detail dd span {
+  color: var(--muted);
+  font-weight: 400;
+}
+
+.member-contact-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding-block: 10px;
+}
+
+.member-contact-row > div {
+  min-width: 0;
+}
+
+.member-contact-row + .member-contact-row {
+  border-top: 1px solid var(--line);
+}
+
+.account .member-copy {
+  padding: 0;
+  width: 36px;
+  min-height: 36px;
+  flex-shrink: 0;
+}
+
+.member-contact-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.account .member-contact-actions .strong {
+  color: var(--on-accent);
+}
+
+.member-about {
+  border-top: 1px solid var(--line);
+  padding-top: 14px;
+  display: grid;
+  gap: 8px;
 }

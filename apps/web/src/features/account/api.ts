@@ -62,11 +62,19 @@ export type Person = {
   website: string | null;
   avatar: string | null;
 };
+export type MemberProfile = Person & {
+  studentId: string | null;
+  email: string | null;
+  phone: string | null;
+};
 export type Account = Person & {
   username: string;
   studentId: string | null;
   email: string;
   phone: string | null;
+  sharePhone: boolean;
+  shareEmail: boolean;
+  shareStudentId: boolean;
   assignments: { zone: { code: string } }[];
   sessionId: string;
 };

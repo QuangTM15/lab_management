@@ -5,6 +5,7 @@ import {
   ForbiddenException,
   Get,
   NotFoundException,
+  Param,
   Post,
   Req,
   Res,
@@ -25,6 +26,7 @@ import {
   validMember,
   phone,
   recheck,
+  recheckRead,
   revoke,
   unlocked,
   validate,
@@ -37,6 +39,9 @@ const short = z.string().trim().max(120);
 const profile = z.strictObject({
   name,
   phone: phone.or(z.literal("")),
+  sharePhone: z.boolean().optional(),
+  shareEmail: z.boolean().optional(),
+  shareStudentId: z.boolean().optional(),
   ...memberFields,
   bio: z.string().trim().max(400),
   skills: short,
@@ -63,6 +68,19 @@ const action = z.strictObject({
   zones: z.array(z.string().max(10)).max(20).default([]),
   password: current.optional(),
 });
+const directoryFields = {
+  id: true,
+  name: true,
+  major: true,
+  memberType: true,
+  role: true,
+  cohort: true,
+  skills: true,
+  bio: true,
+  website: true,
+  interests: true,
+  avatar: true,
+} as const satisfies Prisma.UserSelect;
 const sessionFields = {
   id: true,
   userId: true,
@@ -83,19 +101,35 @@ export class AccountsController {
     return this.db.user.findMany({
       where: { state: "ACTIVE" },
       orderBy: { name: "asc" },
-      select: {
-        id: true,
-        name: true,
-        major: true,
-        memberType: true,
-        role: true,
-        cohort: true,
-        skills: true,
-        bio: true,
-        website: true,
-        interests: true,
-        avatar: true,
-      },
+      select: directoryFields,
+    });
+  }
+  @Get("members/:id")
+  async member(@Req() r: Signed, @Param("id") rawId: string) {
+    const memberId = validate(id, rawId);
+    return this.db.$transaction(async (tx) => {
+      const viewer = await recheckRead(tx, r);
+      const target = await tx.user.findFirst({
+        where: { id: memberId, state: "ACTIVE" },
+        select: {
+          ...directoryFields,
+          email: true,
+          phone: true,
+          studentId: true,
+          sharePhone: true,
+          shareEmail: true,
+          shareStudentId: true,
+        },
+      });
+      if (!target) throw new NotFoundException("Không tìm thấy thành viên.");
+      const { email, phone, studentId, sharePhone, shareEmail, shareStudentId, ...person } = target;
+      const privileged = viewer.id === target.id || viewer.role === "ADMIN";
+      return {
+        ...person,
+        email: privileged || shareEmail ? email : null,
+        phone: privileged || sharePhone ? phone : null,
+        studentId: privileged || shareStudentId ? studentId : null,
+      };
     });
   }
   @Post("profile")

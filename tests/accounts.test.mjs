@@ -250,6 +250,99 @@ test("Phase 02: HTTP + PostgreSQL", async (t) => {
       await request("accounts/security", null, m, 403);
     },
   );
+  await t.test("member detail protects contact fields and respects sharing preferences", async () => {
+    const route = "accounts/members/" + user.id;
+    const ownerRoute = "accounts/members/" + owner;
+    await request(route, null, "", 401);
+    await request("accounts/members/invalid", null, m, 400);
+    const viewer = await db.user.create({
+      data: {
+        username: "contact_viewer",
+        name: "Contact Viewer",
+        email: "viewer@example.org",
+        passwordHash: "disabled",
+        state: "ACTIVE",
+      },
+    });
+    const raw = randomBytes(32).toString("hex");
+    const { createHash } = await import("node:crypto");
+    await db.session.create({
+      data: {
+        userId: viewer.id,
+        hash: createHash("sha256").update(raw).digest("hex"),
+        ip: "127.0.0.1",
+        agent: "test",
+        expiresAt: new Date(Date.now() + 600000),
+      },
+    });
+    const cookie = "lab_session=" + raw;
+    const profile = {
+      name: member.name, phone: member.phone, memberType: "STUDENT",
+      major: "AS", cohort: "20A", bio: "Robotics", skills: "Embedded",
+      interests: "", website: "", avatar: "bot",
+    };
+    try {
+      const hidden = await request(route, null, cookie);
+      for (const field of ["phone", "email", "studentId"])
+        assert.equal(hidden[field], null);
+      for (const field of ["passwordHash", "failures", "sessions", "username", "sharePhone", "shareEmail", "shareStudentId"])
+        assert.ok(!(field in hidden));
+      assert.equal((await request(ownerRoute, null, m)).email, null);
+      const self = await request(route, null, m);
+      const adminView = await request(route, null, a);
+      for (const result of [self, adminView]) {
+        assert.equal(result.phone, member.phone);
+        assert.equal(result.email, member.email);
+        assert.equal(result.studentId, member.studentId);
+      }
+      const identity = await request("auth/me", null, m);
+      assert.equal(identity.sharePhone, false);
+      assert.equal(identity.shareEmail, false);
+      assert.equal(identity.shareStudentId, false);
+      await request("accounts/profile", { ...profile, sharePhone: "true" }, m, 400);
+      await request("accounts/profile", { ...profile, id: owner, sharePhone: true }, m, 400);
+      await request("accounts/profile", { ...profile, sharePhone: true }, m, 403, "https://other.invalid");
+      await request("accounts/profile", {
+        ...profile, sharePhone: true, shareEmail: false, shareStudentId: false,
+      }, m);
+      const phoneOnly = await request(route, null, cookie);
+      assert.equal(phoneOnly.phone, member.phone);
+      assert.equal(phoneOnly.email, null);
+      assert.equal(phoneOnly.studentId, null);
+      assert.equal(phoneOnly.cohort, "20A");
+      assert.equal(phoneOnly.bio, profile.bio);
+      await request("accounts/profile", profile, m);
+      assert.equal((await request(route, null, cookie)).phone, member.phone);
+      await request("accounts/profile", {
+        ...profile, sharePhone: false, shareEmail: true, shareStudentId: true,
+      }, m);
+      const shared = await request(route, null, cookie);
+      assert.equal(shared.phone, null);
+      assert.equal(shared.email, member.email);
+      assert.equal(shared.studentId, member.studentId);
+      const people = await request("accounts/members", null, cookie);
+      for (const person of Object.values(people).filter(p => p?.id)) {
+        for (const field of ["email", "phone", "studentId", "passwordHash"])
+          assert.ok(!(field in person));
+      }
+      await request("accounts/profile", {
+        ...profile, shareEmail: false, shareStudentId: false,
+      }, m);
+      const privateAgain = await request(route, null, cookie);
+      assert.equal(privateAgain.email, null);
+      assert.equal(privateAgain.studentId, null);
+      const response = await fetch(url + "/" + route, { headers: { cookie } });
+      assert.equal(response.headers.get("cache-control"), "no-store");
+      await response.text();
+      await db.user.update({ where: { id: viewer.id }, data: { state: "PENDING" } });
+      await request(route, null, cookie, 401);
+      await request("accounts/members/" + viewer.id, null, m, 404);
+      await request("accounts/members/" + viewer.id, null, a, 404);
+    } finally {
+      await db.session.deleteMany({ where: { userId: viewer.id } });
+      await db.user.delete({ where: { id: viewer.id } });
+    }
+  });
   await t.test("reject identity type change and out-of-zone inventory requests", async () => {
     await request("accounts/profile", { name: member.name, phone: member.phone, memberType: "TEACHER",
       bio: "", skills: "", interests: "", website: "", avatar: "bot" }, m, 403);

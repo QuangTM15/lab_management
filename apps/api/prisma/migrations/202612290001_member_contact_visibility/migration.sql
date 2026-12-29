@@ -1,0 +1,4 @@
+ALTER TABLE "users"
+  ADD COLUMN "sharePhone" BOOLEAN NOT NULL DEFAULT false,
+  ADD COLUMN "shareEmail" BOOLEAN NOT NULL DEFAULT false,
+  ADD COLUMN "shareStudentId" BOOLEAN NOT NULL DEFAULT false;

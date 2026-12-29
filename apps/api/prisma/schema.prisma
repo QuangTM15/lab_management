@@ -107,6 +107,9 @@ model User {
   name         String
   studentId    String?
   phone        String?
+  sharePhone   Boolean       @default(false)
+  shareEmail   Boolean       @default(false)
+  shareStudentId Boolean     @default(false)
   major        String?
   cohort       String?
   bio          String?
