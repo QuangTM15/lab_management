@@ -1,0 +1,72 @@
+name: Lab Management CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  quality:
+    name: Quality Gate
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+
+    env:
+      NEXT_TELEMETRY_DISABLED: 1
+      NEXT_PUBLIC_API_URL: /api
+      WEB_ORIGIN: http://localhost:3000
+
+    steps:
+      - name: Checkout source
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22.20.0"
+          cache: npm
+
+      - name: Setup npm
+        run: npm install -g npm@10.9.3
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Prepare isolated database
+        run: |
+          node apps/api/scripts/prepare-local.mjs
+          docker compose up -d --wait db
+
+      - name: Generate Prisma Client
+        run: npm run db:generate
+
+      - name: Lint
+        run: npm run lint
+
+      - name: Typecheck
+        run: npm run typecheck
+
+      - name: Account and integration tests
+        run: npm run test:accounts
+
+      - name: Data exchange tests
+        run: npm run test:data
+
+      - name: Production build
+        run: npm run build
+
+      - name: Production dependency audit
+        run: npm audit --omit=dev --audit-level=high
+
+      - name: Stop test database
+        if: always()
+        run: docker compose down -v
