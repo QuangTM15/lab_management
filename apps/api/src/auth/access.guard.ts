@@ -44,7 +44,8 @@ export class AccessGuard implements CanActivate {
       .setHeader("Cache-Control", "no-store");
     const handler = ctx.getHandler();
     const open = this.reflector.get<boolean>("open", handler);
-    if (req.method !== "GET") {
+    const read = req.method === "GET" || req.method === "HEAD";
+    if (!read) {
       // Reject cross-site forms and require preflight for browser mutations.
       if (
         req.headers.origin !== origin() ||
@@ -53,6 +54,7 @@ export class AccessGuard implements CanActivate {
       )
         throw new ForbiddenException();
       const { ip } = metadata(req);
+      if (open && this.limits.hit("guest:all", 240) !== "ok") throw limited();
       const state = open ? this.limits.hit("guest:" + ip, 35, ip) : "ok";
       if (state !== "ok") {
         if (state === "first")
@@ -64,7 +66,10 @@ export class AccessGuard implements CanActivate {
     }
     if (open) return true;
     const raw = parseCookie(req.headers.cookie ?? "")[cookieName()];
-    if (!raw) throw new UnauthorizedException();
+    if (!raw || !/^[0-9a-f]{64}$/.test(raw)) {
+      if (raw) ctx.switchToHttp().getResponse<Response>().clearCookie(cookieName(), cookieOptions());
+      throw new UnauthorizedException();
+    }
     const session = await this.db.session.findUnique({
       where: { hash: digest(raw) },
       select: {
@@ -87,9 +92,12 @@ export class AccessGuard implements CanActivate {
     req.account = session.user;
     req.sessionId = session.id;
     if (
-      req.method !== "GET" &&
-      this.limits.hit("write:" + session.user.id, 90) !== "ok"
+      this.limits.hit((read ? "read:" : "write:") + session.user.id, read ? 300 : 90) !== "ok"
     )
+      throw limited();
+    const path = req.path.replace(/^\/api/, "");
+    if (/^\/data\/(?:import\/(?:preview|revise|commit)|report|export|sheets\/(?:config|sync))\/?$/i.test(path) &&
+        (this.limits.hit("heavy:" + session.user.id, 20) !== "ok" || this.limits.hit("heavy:all", 90) !== "ok"))
       throw limited();
     if (
       this.reflector.get<boolean>("admin", handler) &&

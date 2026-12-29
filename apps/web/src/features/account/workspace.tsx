@@ -101,7 +101,7 @@ function Profile({ user: u }: { user: Account }) {
                 ))}
               </select>
             </label>
-            <MemberFields initialType={u.memberType} initialMajor={u.major} initialCohort={u.cohort} />
+            <MemberFields fixedType initialType={u.memberType} initialMajor={u.major} initialCohort={u.cohort} />
             {(
               [
                 ["skills", "Kỹ năng"],

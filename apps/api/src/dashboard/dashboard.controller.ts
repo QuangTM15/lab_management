@@ -1,6 +1,6 @@
 import { Controller, Get, Req } from "@nestjs/common";
 import { PrismaService } from "../database/prisma.service";
-import { recheck, type Signed, type Tx } from "../auth/policy";
+import { recheckRead, type Signed, type Tx } from "../auth/policy";
 import type { Prisma } from "../generated/prisma/client";
 import { today } from "../borrow/borrow.service";
 
@@ -99,7 +99,7 @@ export class DashboardController {
   @Get()
   summary(@Req() request: Signed) {
     return this.db.$transaction(async (tx) => {
-      const user = await recheck(tx, request);
+      const user = await recheckRead(tx, request);
       const day = new Date(today() + "T00:00:00.000Z");
       const tomorrow = new Date(day.getTime() + 86400000);
       const personal = await personalSummary(tx, user.id, day, tomorrow);

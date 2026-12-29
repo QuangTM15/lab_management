@@ -32,7 +32,7 @@ export function mailContent(purpose: MailPurpose, raw?: string) {
   const description = {
     VERIFY:
       "Cảm ơn bạn đã đăng ký tham gia AI Robotics Lab. Xác minh email để gửi hồ sơ đến người quản trị.",
-    RESET: "Bạn vừa yêu cầu đặt lại mật khẩu cho tài khoản AI Robotics Lab.",
+    RESET: "Bạn vừa yêu cầu đặt lại mật khẩu cho tài khoản AI Robotics Lab. Nếu tài khoản chưa xác minh, sau khi đổi mật khẩu hãy đăng nhập và yêu cầu gửi lại thư xác minh.",
     APPROVED:
       "Hồ sơ của bạn đã được phê duyệt. Bạn có thể đăng nhập và sử dụng tài nguyên phòng Lab.",
     REJECTED:
@@ -70,6 +70,7 @@ export function mailContent(purpose: MailPurpose, raw?: string) {
 @Injectable()
 export class Mailer implements OnModuleDestroy {
   private transport?: Transporter;
+  private pending = 0;
   private settings() {
     const {
       SMTP_HOST: host,
@@ -116,6 +117,8 @@ export class Mailer implements OnModuleDestroy {
     await this.connection().verify();
   }
   async send(email: string, purpose: MailPurpose, raw?: string) {
+    if (this.pending >= 8) return false;
+    this.pending++;
     try {
       const result = await this.connection().sendMail({
         from: this.settings().from,
@@ -133,6 +136,8 @@ export class Mailer implements OnModuleDestroy {
         "Mailer",
       );
       return false;
+    } finally {
+      this.pending--;
     }
   }
   async sendBorrow(email: string, subject: string, text: string) {

@@ -1,5 +1,5 @@
 export const root = (
-  process.env.NEXT_PUBLIC_API_URL || "http://localhost:3001/api"
+  process.env.NEXT_PUBLIC_API_URL || (process.env.NODE_ENV === "production" ? "/api" : "http://localhost:3001/api")
 ).replace(/\/+$/, "");
 export async function call<T = unknown>(
   path: string,

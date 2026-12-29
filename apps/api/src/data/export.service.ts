@@ -1,6 +1,6 @@
 import { BadRequestException, Injectable } from "@nestjs/common";
 import { z } from "zod";
-import { audit, recheck, type Signed, type Tx } from "../auth/policy";
+import { audit, recheckRead, type Signed, type Tx } from "../auth/policy";
 import { PrismaService } from "../database/prisma.service";
 import { parseInventory } from "../inventory/inventory.validation";
 import { borrowTemplate, excelBuffer, templates, type DataTab } from "./template";
@@ -87,11 +87,11 @@ export class DataExportService {
 
   async catalog(request: Signed) {
     const tabs = await this.db.$transaction(async (tx) => {
-      const user = await recheck(tx, request, true);
+      const user = await recheckRead(tx, request, true);
       const result = await catalogTabs(tx);
       await audit(tx, user.id, user.id, JSON.stringify({ schemaVersion: 1, module: "DATA", event: "EXCEL_EXPORT" }));
       return result;
-    }, { timeout: 30000 });
+    }, { timeout: 30000, isolationLevel: "RepeatableRead" });
     return excelBuffer(tabs);
   }
 
@@ -103,7 +103,7 @@ export class DataExportService {
     if (to <= from || to.getTime() - from.getTime() > 366 * 86400000)
       throw new BadRequestException("Khoảng thời gian báo cáo phải từ 1 đến 366 ngày.");
     const tabs = await this.db.$transaction(async (tx) => {
-      const user = await recheck(tx, request, true);
+      const user = await recheckRead(tx, request, true);
       const logs = input.types.some((t) => t !== "CATALOG") ? await tx.auditLog.findMany({ where: { at: { gte: from, lt: to } },
         orderBy: { at: "desc" }, take: MAX_EXPORT + 1 }) : [];
       const security = input.types.includes("SECURITY") ? await tx.securityEvent.findMany({
@@ -134,7 +134,7 @@ export class DataExportService {
         "Chênh lệch", "Trước", "Sau / Chi tiết", "Ghi chú",
       ], rows });
       return result;
-    }, { timeout: 30000 });
+    }, { timeout: 30000, isolationLevel: "RepeatableRead" });
     return excelBuffer(tabs);
   }
 }

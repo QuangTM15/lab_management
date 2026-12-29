@@ -1,6 +1,6 @@
 import { BadRequestException } from "@nestjs/common";
 import { createHash } from "node:crypto";
-import { inflateRawSync } from "node:zlib";
+import { crc32, inflateRawSync } from "node:zlib";
 import { Workbook, type Cell, type CellValue } from "exceljs";
 import { normalizeName } from "../inventory/inventory.search";
 
@@ -63,39 +63,86 @@ const badFile = () => new BadRequestException("File Excel không hợp lệ, qu�
 function validateArchive(buffer: Buffer) {
   try {
     const end = buffer.lastIndexOf(Buffer.from([0x50, 0x4b, 0x05, 0x06]));
-    if (end < 0 || end + 22 > buffer.length) throw badFile();
+    if (end < 0 || end + 22 > buffer.length || end + 22 + buffer.readUInt16LE(end + 20) !== buffer.length) throw badFile();
     const count = buffer.readUInt16LE(end + 10);
     const size = buffer.readUInt32LE(end + 12);
     let offset = buffer.readUInt32LE(end + 16);
     if (buffer.readUInt16LE(end + 4) || buffer.readUInt16LE(end + 6) ||
+        buffer.readUInt16LE(end + 8) !== count ||
         count > 400 || count === 0 || offset + size !== end) throw badFile();
+    const centralStart = offset;
+    const intervals: [number, number][] = [];
     let total = 0;
     const names = new Set<string>();
     for (let i = 0; i < count; i++) {
       if (offset + 46 > end || buffer.readUInt32LE(offset) !== 0x02014b50) throw badFile();
       const flags = buffer.readUInt16LE(offset + 8);
       const method = buffer.readUInt16LE(offset + 10);
+      const crc = buffer.readUInt32LE(offset + 16);
       const compressed = buffer.readUInt32LE(offset + 20);
       const expanded = buffer.readUInt32LE(offset + 24);
       const nameLength = buffer.readUInt16LE(offset + 28);
       const extra = buffer.readUInt16LE(offset + 30);
       const comment = buffer.readUInt16LE(offset + 32);
       const local = buffer.readUInt32LE(offset + 42);
+      if (!nameLength || offset + 46 + nameLength + extra + comment > end || buffer.readUInt16LE(offset + 34)) throw badFile();
       const entry = buffer.toString("utf8", offset + 46, offset + 46 + nameLength);
-      if ((flags & 1) || ![0, 8].includes(method) || expanded > 24 * 1024 * 1024 ||
+      if ((flags & ~0x080e) || ![0, 8].includes(method) || expanded > 24 * 1024 * 1024 ||
           total + expanded > 48 * 1024 * 1024 || names.has(entry) ||
-          entry.includes("..") || entry.startsWith("/") || /vbaProject|externalLinks/i.test(entry) ||
-          local + 30 > buffer.length || buffer.readUInt32LE(local) !== 0x04034b50) throw badFile();
+          entry.includes("..") || entry.startsWith("/") || /[\\\0:]/.test(entry) || /vbaProject|externalLinks/i.test(entry) ||
+          local + 30 > centralStart || buffer.readUInt32LE(local) !== 0x04034b50) throw badFile();
       names.add(entry);
-      const start = local + 30 + buffer.readUInt16LE(local + 26) + buffer.readUInt16LE(local + 28);
-      if (start + compressed > buffer.length || buffer.readUInt16LE(local + 8) !== method) throw badFile();
+      const localName = buffer.readUInt16LE(local + 26);
+      const start = local + 30 + localName + buffer.readUInt16LE(local + 28);
+      const finish = start + compressed;
+      if (finish > centralStart || localName !== nameLength ||
+          !buffer.subarray(local + 30, local + 30 + localName).equals(buffer.subarray(offset + 46, offset + 46 + nameLength)) ||
+          buffer.readUInt16LE(local + 6) !== flags || buffer.readUInt16LE(local + 8) !== method) throw badFile();
+      let next = finish;
+      if (flags & 8) {
+        if (next + 4 > centralStart) throw badFile();
+        if (buffer.readUInt32LE(next) === 0x08074b50) next += 4;
+        if (next + 12 > centralStart || buffer.readUInt32LE(next) !== crc ||
+            buffer.readUInt32LE(next + 4) !== compressed || buffer.readUInt32LE(next + 8) !== expanded) throw badFile();
+        next += 12;
+      } else if (buffer.readUInt32LE(local + 14) !== crc || buffer.readUInt32LE(local + 18) !== compressed ||
+                 buffer.readUInt32LE(local + 22) !== expanded) throw badFile();
+      intervals.push([local, next]);
       const bytes = buffer.subarray(start, start + compressed);
       const actual = method === 0 ? bytes : inflateRawSync(bytes, { maxOutputLength: Math.max(1, expanded) });
-      if (actual.length !== expanded) throw badFile();
+      if (actual.length !== expanded || crc32(actual) !== crc) throw badFile();
+      if (/\.(?:xml|rels)$/i.test(entry)) {
+        const xml = actual.toString("utf8");
+        if (/<!DOCTYPE|<!ENTITY/i.test(xml)) throw badFile();
+        if (/^xl\/worksheets\/[^/]+\.xml$/i.test(entry)) {
+          // ExcelJS otherwise materializes sparse rows/cells and merged ranges.
+          let cells = 0;
+          for (const match of xml.matchAll(/<(?:[\w.-]+:)?(row|c|col)\b([^>]*)>/gi)) {
+            const tag = match[1]!.toLowerCase(), attrs = match[2]!;
+            if (++cells > 300000) throw badFile();
+            if (tag === "col") {
+              for (const a of attrs.matchAll(/(?:^|\s)(?:min|max)\s*=\s*["']([^"']*)["']/gi))
+                if (!/^\d{1,5}$/.test(a[1]!) || +a[1]! < 1 || +a[1]! > 16384) throw badFile();
+              continue;
+            }
+            const ref = /(?:^|\s)r\s*=\s*["']([^"']*)["']/i.exec(attrs)?.[1];
+            if (ref === undefined) continue;
+            const address = (tag === "row" ? /^(\d{1,5})$/ : /^[A-Z]{1,2}(\d{1,5})$/i).exec(ref);
+            if (!address || +address[1]! < 1 || +address[1]! > 20000) throw badFile();
+          }
+        }
+      }
       total += expanded;
       offset += 46 + nameLength + extra + comment;
     }
     if (offset !== end || !names.has("xl/workbook.xml")) throw badFile();
+    intervals.sort((a, b) => a[0] - b[0]);
+    let pos = 0;
+    for (const [start, finish] of intervals) {
+      if (start !== pos || finish <= start) throw badFile();
+      pos = finish;
+    }
+    if (pos !== centralStart) throw badFile();
   } catch {
     throw badFile();
   }
@@ -129,7 +176,10 @@ export async function readImport(base64: string, code: string) {
   validateArchive(buffer);
   const workbook = new Workbook();
   try {
-    await workbook.xlsx.load(new Uint8Array(buffer).buffer);
+    await workbook.xlsx.load(new Uint8Array(buffer).buffer, {
+      // The import uses cell values only; these structures are not needed.
+      ignoreNodes: ["mergeCells", "dataValidations", "conditionalFormatting", "drawing", "picture", "extLst"],
+    });
   } catch {
     throw badFile();
   }
@@ -138,6 +188,7 @@ export async function readImport(base64: string, code: string) {
     throw new BadRequestException(`Không tìm thấy đúng mẫu tab "${template.title}" (hàng tiêu đề 4).`);
   const rows: ImportRow[] = [];
   let examples = 0;
+  let dataBytes = 0;
   if (sheet.rowCount > 20000) throw new BadRequestException("Tab có quá nhiều dòng. Hãy thu gọn file.");
   for (let n = 5; n <= sheet.rowCount; n++) {
     const get = (i: number, url = false) => cellText(sheet.getCell(n, i), url, code !== "TOOLS" && i === 13);
@@ -148,6 +199,8 @@ export async function readImport(base64: string, code: string) {
     }
     const raw = template.headers.slice(1).map((_, i) => get(i + 2, code !== "TOOLS" && i + 2 === 12));
     if (!raw.some(Boolean)) continue;
+    dataBytes += raw.reduce((sum, s) => sum + Buffer.byteLength(s, "utf8"), 0);
+    if (dataBytes > 2 * 1024 * 1024) throw badFile();
     if (raw.some((s) => s.length > 4000 || s.includes("\0")))
       throw new BadRequestException(`Dòng ${n}: có ô quá dài hoặc chứa ký tự không hợp lệ.`);
     const row: ImportRow = code === "TOOLS" ? {

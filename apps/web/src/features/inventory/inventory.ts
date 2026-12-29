@@ -47,4 +47,4 @@ export function counted(item: Part) {
 }
 
 export const api =
-  (process.env.NEXT_PUBLIC_API_URL || "http://localhost:3001/api").replace(/\/+$/, "") + "/inventory";
+  (process.env.NEXT_PUBLIC_API_URL || (process.env.NODE_ENV === "production" ? "/api" : "http://localhost:3001/api")).replace(/\/+$/, "") + "/inventory";

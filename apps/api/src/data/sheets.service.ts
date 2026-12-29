@@ -3,7 +3,7 @@ import { randomUUID } from "node:crypto";
 import { readFile } from "node:fs/promises";
 import { JWT } from "google-auth-library";
 import { z } from "zod";
-import { audit, recheck, type Signed } from "../auth/policy";
+import { audit, recheck, recheckRead, type Signed } from "../auth/policy";
 import { PrismaService } from "../database/prisma.service";
 import { parseInventory } from "../inventory/inventory.validation";
 import { catalogTabs } from "./export.service";
@@ -114,7 +114,7 @@ export class DataSheetsService {
 
   async status(request: Signed) {
     const setting = await this.db.$transaction(async (tx) => {
-      await recheck(tx, request, true);
+      await recheckRead(tx, request, true);
       return tx.dataSheetSetting.findUnique({ where: { id: 1 } });
     });
     let serviceEmail: string | null = null;

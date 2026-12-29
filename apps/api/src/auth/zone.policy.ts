@@ -7,6 +7,7 @@ import {
 import {
   id,
   recheck,
+  recheckRead,
   lock,
   type Signed,
   type Tx,
@@ -16,12 +17,13 @@ export async function requireZoneAccess(
   tx: Tx,
   request: Signed,
   zoneId: string,
+  readOnly = false,
 ) {
   if (!id.safeParse(zoneId).success) {
     throw new BadRequestException("Mã khu vực không hợp lệ.");
   }
 
-  const user = await recheck(tx, request);
+  const user = await (readOnly ? recheckRead : recheck)(tx, request);
 
   if (user.role === "MEMBER") {
     throw new ForbiddenException(

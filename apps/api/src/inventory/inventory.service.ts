@@ -1,4 +1,4 @@
-import { recheck, type Signed } from "../auth/policy";
+import { recheckRead, type Signed } from "../auth/policy";
 import { BadRequestException, Injectable } from "@nestjs/common";
 import { PrismaService } from "../database/prisma.service";
 import { Prisma } from "../generated/prisma/client";
@@ -38,7 +38,7 @@ export class InventoryService {
   constructor(private readonly db: PrismaService) {}
   async permissions(request: Signed) {
     return this.db.$transaction(async (tx) => {
-      const user = await recheck(tx, request);
+      const user = await recheckRead(tx, request);
 
       const zones = await tx.zone.findMany({
         where:

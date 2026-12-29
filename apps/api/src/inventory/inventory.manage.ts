@@ -11,7 +11,7 @@ import { Prisma } from "../generated/prisma/client";
 import { writeInventoryAudit } from "./inventory.audit";
 
 import {
-  recheck,
+  recheckRead,
   type Signed,
   type Tx,
 } from "../auth/policy";
@@ -73,7 +73,7 @@ export class InventoryManageService {
    */
   async options(request: Signed) {
     return this.db.$transaction(async (tx) => {
-      const user = await recheck(tx, request);
+      const user = await recheckRead(tx, request);
 
       if (user.role === "MEMBER") {
         throw new ForbiddenException();
@@ -116,7 +116,7 @@ export class InventoryManageService {
     );
 
     return this.db.$transaction(async (tx) => {
-      const user = await recheck(tx, request);
+      const user = await recheckRead(tx, request);
 
       if (user.role === "MEMBER") {
         throw new ForbiddenException();
@@ -127,6 +127,7 @@ export class InventoryManageService {
           tx,
           request,
           data.zoneId,
+          true,
         );
       }
 
@@ -218,6 +219,7 @@ export class InventoryManageService {
         tx,
         request,
         data.zoneId,
+        true,
       );
 
       return suggestComponents(

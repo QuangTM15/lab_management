@@ -49,3 +49,15 @@ test("Export preserves template headers and emits text rather than formulas", as
   assert.equal(result.rows[0].name, actual[2]);
   assert.equal(result.rows[0].quantity, "");
 });
+
+test("rejects inconsistent ZIP metadata and extreme spreadsheet coordinates", async () => {
+  const file = Buffer.from(await workbook([actual]), "base64");
+  // Change the local name without modifying the central directory.
+  file[30] ^= 1;
+  await assert.rejects(readImport(file.toString("base64"), "B"));
+  const wb = new Workbook();
+  const sheet = wb.addWorksheet(template.title);
+  sheet.getRow(4).values = [...template.headers];
+  sheet.getCell("A20001").value = "too far";
+  await assert.rejects(readImport(Buffer.from(await wb.xlsx.writeBuffer()).toString("base64"), "B"));
+});

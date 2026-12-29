@@ -20,6 +20,7 @@ import {
   current,
   id,
   name,
+  metadata,
   memberFields,
   validMember,
   phone,
@@ -102,6 +103,8 @@ export class AccountsController {
     const data = validate(profile, body);
     return this.db.$transaction(async (tx) => {
       const u = await recheck(tx, r);
+      if (u.memberType && u.memberType !== data.memberType)
+        throw new ForbiddenException("Không thể tự đổi đối tượng đã được Admin phê duyệt.");
       await tx.user.update({ where: { id: u.id }, data: { ...data, major: data.major ?? null, cohort: data.cohort || null } });
       await audit(tx, u.id, u.id, "PROFILE");
       return { ok: true };
@@ -229,6 +232,14 @@ export class AccountsController {
     @Res({ passthrough: true }) res: Response,
   ) {
     const d = validate(action, body);
+    const needsPassword = d.id === r.account.id || d.action === "DELETE" || d.action === "ROLE";
+    let confirmedHash: string | undefined;
+    if (needsPassword && d.action !== "UNLOCK") {
+      const actor = await this.db.user.findUniqueOrThrow({ where: { id: r.account.id }, select: { passwordHash: true } });
+      if (!d.password || !(await verify(actor.passwordHash, d.password)))
+        throw new ForbiddenException("Cần xác nhận đúng mật khẩu Admin.");
+      confirmedHash = actor.passwordHash;
+    }
     const notification = await this.db.$transaction(async (tx) => {
       const actor = await recheck(tx, r, true);
       const target = await tx.user.findUnique({ where: { id: d.id } });
@@ -250,8 +261,8 @@ export class AccountsController {
         );
       if (self && !["DELETE", "DISABLE_SELF", "ROLE"].includes(d.action))
         throw new ForbiddenException();
-      if (self || d.action === "DELETE" || d.action === "ROLE") {
-        if (!d.password || !(await verify(actor.passwordHash, d.password)))
+      if (needsPassword) {
+        if (confirmedHash !== actor.passwordHash)
           throw new ForbiddenException("Cần xác nhận đúng mật khẩu Admin.");
       }
       if (self) {
@@ -358,8 +369,7 @@ export class AccountsController {
       await this.db.securityEvent
         .create({
           data: {
-            ip: r.socket.remoteAddress ?? "unknown",
-            agent: "",
+            ...metadata(r),
             userId: d.id,
             kind: sent ? "MAIL_SENT" : "MAIL_ERROR",
           },

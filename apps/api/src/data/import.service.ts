@@ -1,4 +1,4 @@
-import { BadRequestException, ConflictException, Injectable, NotFoundException } from "@nestjs/common";
+import { BadRequestException, ConflictException, HttpException, Injectable, NotFoundException } from "@nestjs/common";
 import { randomUUID } from "node:crypto";
 import { z } from "zod";
 import { audit, id, type Signed, type Tx } from "../auth/policy";
@@ -107,6 +107,13 @@ type Draft = {
 @Injectable()
 export class DataImportService {
   private readonly drafts = new Map<string, Draft>();
+  private analyzing = 0;
+
+  private async analyze<T>(work: () => Promise<T>): Promise<T> {
+    if (this.analyzing >= 2) throw new HttpException("Đang xử lý file khác. Vui lòng thử lại.", 429);
+    this.analyzing++;
+    try { return await work(); } finally { this.analyzing--; }
+  }
 
   constructor(private readonly db: PrismaService) {}
 
@@ -160,7 +167,7 @@ export class DataImportService {
           : stock && quantity !== null && stock.available !== null && stock.available + quantity > MAX_QUANTITY ? "Vượt giới hạn tồn kho"
           : null;
         candidates.push({ componentId: c.id, inventoryId: stock?.id ?? null, name: c.name, model: c.model,
-          specs: c.specs, category: c.category.name, unit: c.unit, location: stock?.location ?? null,
+          specs: c.specs?.slice(0, 500) ?? null, category: c.category.name, unit: c.unit, location: stock?.location ?? null,
           available: stock?.available ?? null, archived: !!stock && !stock.active,
           active: c.active, exact, score, reason,
           revision: fingerprint([c.updatedAt, stock?.updatedAt, stock?.available, stock?.reserved, stock?.active, c.category.name]) });
@@ -176,14 +183,18 @@ export class DataImportService {
     });
   }
 
-  async preview(request: Signed, body: unknown) {
+  preview(request: Signed, body: unknown) {
+    return this.analyze(() => this.previewFile(request, body));
+  }
+
+  private async previewFile(request: Signed, body: unknown) {
     const input = parseInventory(uploadSchema, body);
     // Check permissions before decompressing.
-    const access = await this.db.$transaction((tx) => requireZoneAccess(tx, request, input.zoneId));
+    const access = await this.db.$transaction((tx) => requireZoneAccess(tx, request, input.zoneId, true));
     const parsed = await readImport(input.file, access.zone.code);
     if (!parsed.rows.length) throw new BadRequestException("Tab không có dòng dữ liệu thực tế (đã bỏ qua dòng ví dụ).");
     const draft = await this.db.$transaction(async (tx) => {
-      const { user, zone } = await requireZoneAccess(tx, request, input.zoneId);
+      const { user, zone } = await requireZoneAccess(tx, request, input.zoneId, true);
       if (await tx.dataImportReceipt.findUnique({ where: { zoneId_sourceHash: { zoneId: zone.id, sourceHash: parsed.sourceHash } } }))
         throw new ConflictException("Dữ liệu tab này đã được nhập. Không cộng lại số lượng.");
       const reviewed = await this.review(tx, zone.id, zone.code, parsed.rows);
@@ -196,13 +207,17 @@ export class DataImportService {
     return this.result(draft);
   }
 
-  async revise(request: Signed, body: unknown) {
+  revise(request: Signed, body: unknown) {
+    return this.analyze(() => this.reviseDraft(request, body));
+  }
+
+  private async reviseDraft(request: Signed, body: unknown) {
     const input = parseInventory(reviseSchema, body);
     const old = this.get(request, input.draftId, input.version);
     if (!old.rows.some((r) => r.row === input.row.row)) throw new BadRequestException("Dòng không tồn tại.");
     const rows = old.rows.map((r) => r.row === input.row.row ? input.row : r);
     const reviewed = await this.db.$transaction(async (tx) => {
-      await requireZoneAccess(tx, request, old.zoneId);
+      await requireZoneAccess(tx, request, old.zoneId, true);
       return this.review(tx, old.zoneId, old.zoneCode, rows);
     }, { timeout: 30000 });
     this.get(request, input.draftId, input.version);

@@ -16,6 +16,7 @@ export type Ticket = {
   dueDate: string;
   requester: { id: string; name: string };
   approver: { id: string; name: string } | null;
+  canProcess?: boolean;
   zone: { code: string; name: string };
   items: Item[];
   events: {

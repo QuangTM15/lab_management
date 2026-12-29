@@ -10,10 +10,10 @@ import { DatabaseModule } from "./database/database.module";
 import { AccessGuard } from "./auth/access.guard";
 import { AuthController } from "./auth/auth.controller";
 import { AccountsController } from "./auth/accounts.controller";
-import { Mailer } from "./auth/mailer";
+import { MailModule } from "./auth/mail.module";
 @Module({
-  imports: [HealthModule, InventoryModule, DatabaseModule, BorrowModule, DataModule],
+  imports: [HealthModule, InventoryModule, DatabaseModule, BorrowModule, DataModule, MailModule],
   controllers: [AuthController, AccountsController, DashboardController],
-  providers: [Limits, Mailer, { provide: APP_GUARD, useClass: AccessGuard }],
+  providers: [Limits, { provide: APP_GUARD, useClass: AccessGuard }],
 })
 export class AppModule {}

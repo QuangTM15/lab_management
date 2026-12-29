@@ -79,3 +79,17 @@ Menu **Kho linh kiện → Dữ liệu & báo cáo**:
 5. Không đưa file JSON, private key hoặc file .env thật lên GitHub. Khi chưa có service account, nhập Excel và xuất báo cáo vẫn hoạt động bình thường.
 
 Kiểm tra code: `npm run lint`, `npm run typecheck`, `npm run build`. Kiểm tra riêng đọc/ghi Excel: `npm run test:data`.
+
+
+## Kiểm tra bảo mật trước khi mở Beta
+
+- Không chặn F12. Mọi nội dung gửi đến trình duyệt đều có thể xem được. API phải xác thực phiên và kiểm tra quyền ở server; trình duyệt không nhận password hash, SMTP password, khóa Google hoặc credential DB.
+- Mật khẩu đã được băm Argon2id với salt riêng (19 MiB, 2 vòng, 1 luồng); token phiên/reset/xác minh lưu hash SHA-256. Không lưu mật khẩu có thể giải mã. Khuyến nghị mật khẩu dài và duy nhất, tối thiểu theo quy tắc hiện có.
+- Production: đặt HTTPS cùng origin, NEXT_PUBLIC_API_URL=/api trước build; reverse proxy chuyển /api/* tới Nest, không bỏ tiền tố. API_HOST mặc định 127.0.0.1; môi trường container có thể cần 0.0.0.0, nhưng chỉ expose qua proxy được kiểm soát. TRUST_PROXY mặc định rỗng; chỉ đặt loopback hoặc địa chỉ/CIDR chính xác của proxy được tin cậy. Proxy phải xóa/ghi đè X-Forwarded-For nếu nhận từ internet. Không mở cổng PostgreSQL công khai.
+- CSP production có nonce riêng theo request; CSP dev nới lỏng để Hot Reload. Không công khai source map, truyền session qua cookie HttpOnly, Secure (HTTPS), SameSite=Strict. Nếu deploy khác origin, cần kiểm thử cookie và điều chỉnh kiến trúc, không tắt bảo mật cookie để làm cho đăng nhập chạy.
+- Rate limit và giới hạn tài nguyên là theo tiến trình, phù hợp Beta một instance; cần thêm giới hạn ở hosting/reverse proxy và bộ đếm dùng chung nếu chạy nhiều instance. Khóa tài khoản tạm do nhiều lần sai mật khẩu có thể bị lạm dụng để gây gián đoạn đăng nhập; giữ ít nhất hai Admin và phương án khôi phục.
+- Định dạng Google Sheets có nhật ký mượn trả (tên người mượn, mục đích). Chỉ chia sẻ file cho người có quyền nội bộ; không bật anyone-with-link. Service account chỉ được cấp Editor cho file cần đồng bộ. Lưu JSON key ngoài source hoặc trong secrets/, không đưa lên GitHub; thay key ngay nếu nghi ngờ lộ.
+- Sao lưu và thử phục hồi DB; không chạy seed/reset/truncate trên DB thực. Kiểm tra secrets trong lịch sử Git và chạy npm audit --omit=dev trước khi deploy. Không bao giờ gửi giá trị .env qua chat.
+- Khi người duyệt còn quyền, chỉ người đó được bàn giao/nhận trả hoặc hủy thay người mượn. Admin có thể xử lý phiếu bị bỏ lại khi người duyệt không còn hoạt động hoặc mất quyền khu vực; sự kiện ghi rõ người thực hiện và lý do xử lý thay. Tài khoản đã được duyệt không tự chuyển đối tượng Sinh viên/Giảng viên.
+- Kiểm thử nhanh: npm run build, node --test tests/security.test.mjs tests/data.test.mjs, npm run test:accounts (chỉ PostgreSQL local test). Kiểm thử thủ công trên HTTPS: đăng nhập/đăng xuất, reset, quyền theo khu, duyệt/nhận trả, upload Excel, đồng bộ bản sao Google Sheets, xuất báo cáo Admin.
+- Đây là rà soát code và kiểm thử hồi quy, không phải chứng nhận kiểm thử xâm nhập production. Cần kiểm tra cấu hình host, TLS, backup và quyền Google thực tế khi triển khai.

@@ -1,6 +1,7 @@
 import {
   BadRequestException,
   ForbiddenException,
+  HttpException,
   UnauthorizedException,
 } from "@nestjs/common";
 import { randomBytes, createHash } from "node:crypto";
@@ -10,7 +11,7 @@ import type { Prisma, User } from "../generated/prisma/client";
 import type { Request } from "express";
 
 export const id = z.uuid();
-export const name = z.string().trim().min(2).max(90);
+export const name = z.string().trim().min(2).max(90).refine(s => !s.includes("\0"));
 export const username = z
   .string()
   .trim()
@@ -46,7 +47,7 @@ export function validMember(d: { memberType: string; major?: string; cohort?: st
 export const registration = credentials
   .extend({
     phone,
-    studentId: z.string().trim().min(2).max(30),
+    studentId: z.string().trim().min(2).max(30).refine(s => !s.includes("\0")),
     ...memberFields,
     confirm: current,
   })
@@ -62,14 +63,21 @@ export function validate<T>(schema: z.ZodType<T>, body: unknown): T {
 export const digest = (s: string) =>
   createHash("sha256").update(s).digest("hex");
 export const secret = () => randomBytes(32).toString("hex");
+// Limit concurrent native Argon2 work; each operation allocates about 19 MiB.
+let hashing = 0;
+async function bounded<T>(work: () => Promise<T>): Promise<T> {
+  if (hashing >= 4) throw new HttpException("Máy chủ đang bận. Vui lòng thử lại.", 429);
+  hashing++;
+  try { return await work(); } finally { hashing--; }
+}
 export const hash = (s: string) =>
-  argon.hash(s, {
+  bounded(() => argon.hash(s, {
     type: argon.argon2id,
     memoryCost: 19456,
     timeCost: 2,
     parallelism: 1,
-  });
-export const verify = argon.verify;
+  }));
+export const verify = (encoded: string, supplied: string) => bounded(() => argon.verify(encoded, supplied));
 export const token = z.string().regex(/^[0-9a-f]{64}$/);
 export const unlocked = {
   failures: 0,
@@ -99,7 +107,7 @@ export const fields = {
   avatar: true,
 } as const;
 export const metadata = (req: Request) => ({
-  ip: req.socket.remoteAddress ?? "unknown",
+  ip: (req.ip ?? req.socket.remoteAddress ?? "unknown").replace(/^::ffff:/, ""),
   agent: (req.headers["user-agent"] ?? "").slice(0, 180),
 });
 export type Signed = Request & {
@@ -113,6 +121,10 @@ export async function lock(tx: Tx) {
 }
 export async function recheck(tx: Tx, r: Signed, admin = false) {
   await lock(tx);
+  return recheckRead(tx, r, admin);
+}
+// Read-only requests do not hold the global mutation lock.
+export async function recheckRead(tx: Tx, r: Signed, admin = false) {
   const session = await tx.session.findFirst({
     where: {
       id: r.sessionId,

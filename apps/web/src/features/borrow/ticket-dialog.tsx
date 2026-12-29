@@ -37,7 +37,7 @@ export default function TicketDialog({
   const user = useIdentity()!;
   const own = t.requester.id === user.id,
     review = manage && !own,
-    assigned = review && t.approver?.id === user.id;
+    assigned = review && (t.canProcess ?? t.approver?.id === user.id);
   const pending = t.status === "PENDING",
     approved = t.status === "APPROVED";
   const receive = assigned && onLoan(t);
@@ -115,6 +115,7 @@ export default function TicketDialog({
           </strong>
           <p>{t.purpose}</p>
           {t.approver && <small>Người duyệt · {t.approver.name}</small>}
+          {assigned && t.approver?.id !== user.id && <small>Admin xử lý thay người duyệt không còn quyền.</small>}
         </div>
         <fieldset disabled={busy}>
           {confirm ? (

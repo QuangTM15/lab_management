@@ -2,16 +2,18 @@
 import { useState } from "react";
 export const majors = ["SE", "AI", "IC", "AS", "IA", "IS", "OTHER"];
 export const majorLabel = (value: string | null) => value === "OTHER" ? "Khác" : value;
-export function MemberFields({ initialType, initialMajor, initialCohort, onType }: {
+export function MemberFields({ initialType, initialMajor, initialCohort, onType, fixedType = false }: {
   initialType?: string | null;
   initialMajor?: string | null;
   initialCohort?: string | null;
   onType?: (value: string) => void;
+  fixedType?: boolean;
 }) {
   const [type, setType] = useState(initialType || "");
   return <>
     <label>Đối tượng *
-      <select name="memberType" required value={type} onChange={e => { setType(e.target.value); onType?.(e.target.value); }}>
+      {fixedType && type && <input type="hidden" name="memberType" value={type} />}
+      <select name={fixedType && type ? undefined : "memberType"} disabled={fixedType && !!type} required value={type} onChange={e => { setType(e.target.value); onType?.(e.target.value); }}>
         <option value="">Chọn đối tượng</option>
         <option value="STUDENT">Sinh viên</option>
         <option value="TEACHER">Giảng viên</option>

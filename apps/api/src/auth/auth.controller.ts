@@ -65,7 +65,7 @@ export class AuthController {
         !user ||
         (purpose === "VERIFY"
           ? user.state !== "UNVERIFIED"
-          : !["ACTIVE", "PENDING"].includes(user.state))
+          : !["ACTIVE", "PENDING", "UNVERIFIED"].includes(user.state))
       )
         return false;
       const kind = "MAIL_" + purpose;
@@ -208,6 +208,13 @@ export class AuthController {
       newPassword.extend({ token }).refine((v) => v.password === v.confirm),
       body,
     );
+    // Reject bogus tokens without allocating Argon2 memory.
+    const ticket = await this.db.authToken.findUnique({
+      where: { hash: digest(d.token) },
+      select: { purpose: true, expiresAt: true, user: { select: { state: true } } },
+    });
+    if (!ticket || ticket.purpose !== "RESET" || ticket.expiresAt <= new Date() ||
+        !["PENDING", "ACTIVE", "UNVERIFIED"].includes(ticket.user.state)) throw badLink();
     const passwordHash = await hash(d.password);
     await this.db.$transaction(async (tx) => {
       await lock(tx);
@@ -219,7 +226,7 @@ export class AuthController {
         !t ||
         t.purpose !== "RESET" ||
         t.expiresAt <= new Date() ||
-        !["PENDING", "ACTIVE"].includes(t.user.state)
+        !["PENDING", "ACTIVE", "UNVERIFIED"].includes(t.user.state)
       )
         throw badLink();
       await tx.user.update({
@@ -319,6 +326,9 @@ export class AuthController {
       await tx.session.deleteMany({
         where: { expiresAt: { lte: new Date() } },
       });
+      // Limit active sessions for one account without disturbing other users.
+      const sessions = await tx.session.findMany({ where: { userId: user.id }, orderBy: { createdAt: "desc" }, skip: 9, select: { id: true } });
+      if (sessions.length) await tx.session.deleteMany({ where: { id: { in: sessions.map(s => s.id) } } });
       await tx.session.create({
         data: {
           ...meta,
@@ -349,7 +359,10 @@ export class AuthController {
 
   @Post("logout")
   async logout(@Req() r: Signed, @Res({ passthrough: true }) res: Response) {
-    await this.db.session.deleteMany({ where: { id: r.sessionId } });
+    await this.db.$transaction(async (tx) => {
+      await lock(tx);
+      await tx.session.deleteMany({ where: { id: r.sessionId, userId: r.account.id } });
+    });
     res.clearCookie(cookieName(), cookieOptions());
     return accepted;
   }
@@ -364,10 +377,13 @@ export class AuthController {
       newPassword.extend({ current }).refine((v) => v.password === v.confirm),
       body,
     );
+    const snapshot = await this.db.user.findUniqueOrThrow({ where: { id: r.account.id }, select: { passwordHash: true } });
+    if (!(await verify(snapshot.passwordHash, d.current)))
+      throw new BadRequestException("Mật khẩu hiện tại không đúng.");
     const passwordHash = await hash(d.password);
     await this.db.$transaction(async (tx) => {
       const u = await recheck(tx, r);
-      if (!(await verify(u.passwordHash, d.current)))
+      if (u.passwordHash !== snapshot.passwordHash)
         throw new BadRequestException("Mật khẩu hiện tại không đúng.");
       await tx.user.update({
         where: { id: u.id },

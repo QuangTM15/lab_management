@@ -119,7 +119,8 @@ test("Phase 02: HTTP + PostgreSQL", async (t) => {
     phone: "0912345678",
     name: "Test Member",
     studentId: "AS123",
-    major: "Automotive",
+    memberType: "STUDENT",
+    major: "AS",
     password,
     confirm: password,
   };
@@ -249,6 +250,50 @@ test("Phase 02: HTTP + PostgreSQL", async (t) => {
       await request("accounts/security", null, m, 403);
     },
   );
+  await t.test("reject identity type change and out-of-zone inventory requests", async () => {
+    await request("accounts/profile", { name: member.name, phone: member.phone, memberType: "TEACHER",
+      bio: "", skills: "", interests: "", website: "", avatar: "bot" }, m, 403);
+    const zone = await db.zone.findUniqueOrThrow({ where: { code: "C" } });
+    await request("inventory/manage/options", null, m);
+    await request("inventory/manage?zoneId=" + zone.id, null, m, 403);
+    const forged = await request("auth/me", null, "lab_session=not-a-session", 401);
+    assert.match(forged.setCookie, /lab_session=/);
+  });
+  await t.test("borrow handover and return restricted to approving manager", async () => {
+    const zone = await db.zone.findUniqueOrThrow({ where: { code: "B" } });
+    const category = await db.category.create({data:{name:"Security test"}});
+    const component = await db.component.create({data:{name:"Security test component", unit:"cái",categoryId:category.id}});
+    const stock = await db.inventory.create({data:{componentId:component.id,zoneId:zone.id,available:10}});
+    const borrower = await db.user.create({data:{username:"security_borrower",name:"Borrower",email:"borrow@example.org",passwordHash:"disabled",state:"ACTIVE"}});
+    const raw = randomBytes(32).toString("hex");
+    const { createHash } = await import("node:crypto");
+    await db.session.create({data:{userId:borrower.id,hash:createHash("sha256").update(raw).digest("hex"),ip:"127.0.0.1",agent:"test",expiresAt:new Date(Date.now()+600000)}});
+    const borrowCookie = "lab_session=" + raw;
+    const { randomUUID } = await import("node:crypto");
+    const created = await request("borrow",{batchId:randomUUID(),purpose:"Security test",dueDate:"2099-01-01",items:[{inventoryId:stock.id,quantity:2}]},borrowCookie);
+    const ticket = created[0];
+    const act = (cookie, action, extra = {}, expected = 201) => request("borrow/"+ticket.id+"/action",{operationId:randomUUID(),action,...extra},cookie,expected);
+    await act(borrowCookie,"APPROVE",{},403);
+    await act(m,"APPROVE");
+    await act(a,"HANDOVER",{},403);
+    await act(m,"HANDOVER");
+    await act(a,"RETURN",{items:[{itemId:ticket.items[0].id,returned:2,damaged:0,lost:0}]},403);
+    await act(m,"RETURN",{items:[{itemId:ticket.items[0].id,returned:2,damaged:0,lost:0}]});
+    assert.equal((await db.inventory.findUniqueOrThrow({where:{id:stock.id}})).available,10);
+    const second = (await request("borrow",{batchId:randomUUID(),purpose:"Recovery test",dueDate:"2099-01-01",items:[{inventoryId:stock.id,quantity:1}]},borrowCookie))[0];
+    await request("borrow/"+second.id+"/action",{operationId:randomUUID(),action:"APPROVE_HANDOVER"},m);
+    await db.managerZone.delete({where:{userId_zoneId:{userId:user.id,zoneId:zone.id}}});
+    try {
+      const queue = await request("borrow?manage=1",null,a);
+      assert.equal(Object.values(queue).find(p=>p?.id===second.id)?.canProcess,true);
+      await request("borrow/"+second.id+"/action",{operationId:randomUUID(),action:"RETURN",items:[{itemId:second.items[0].id,returned:1,damaged:0,lost:0}]},a);
+      const returned = await db.borrowEvent.findFirstOrThrow({where:{requestId:second.id,action:"RETURN"}});
+      assert.equal(returned.actorId,owner);
+      assert.equal(returned.details.adminRecovery,true);
+    } finally {
+      await db.managerZone.create({data:{userId:user.id,zoneId:zone.id}});
+    }
+  });
   await t.test("block, revoke, throttle and unlock", async () => {
     await manage(a, user.id, "BLOCK");
     await request("auth/me", null, m, 401);
@@ -475,4 +520,16 @@ test("Phase 02: HTTP + PostgreSQL", async (t) => {
       failMail = false;
     },
   );
+  await t.test("unverified account can recover via email without becoming approved", async () => {
+    const recovery = { ...member, username: "unverified_recovery", email: "unverified@example.org" };
+    await request("auth/register", recovery);
+    const old = mail.VERIFY;
+    await request("auth/forgot", {email:recovery.email});
+    const changed = password + "Recovery1!";
+    await request("auth/reset", {token:mail.RESET,password:changed,confirm:changed});
+    const user = await db.user.findUniqueOrThrow({where:{email:recovery.email}});
+    assert.equal(user.state,"UNVERIFIED");
+    await request("auth/verify",{token:old,password:recovery.password},"",400);
+    assert.equal((await sign(recovery.email,changed)).state,"UNVERIFIED");
+  });
 });
